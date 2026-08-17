@@ -1,169 +1,110 @@
-# 文言斩
+# 乙 · 前端交付物（文言斩 WenYanZhan）
 
-高中文言文学习平台 —— 涵盖词汇精讲、篇章背诵、专项训练、错题复习与学习报告。
+> 交付人：乙（前端负责人）
+> 交付日期：2026-08-16
+> 交付范围：前端全局适配、学生端页面联调、教师端存根兼容
+> 技术栈：Vue 3 + TypeScript + Vite
 
-## 技术栈
+本目录为乙在本次冲刺中负责的前端源码，按 `front/src` 相对结构组织，可直接覆盖回项目使用。
 
-| 层级 | 技术 |
+---
+
+## 一、交付清单
+
+### 1. 全局适配（2 个）
+
+| 文件 | 说明 |
 |------|------|
-| 后端 | Spring Boot 3.3.4 · MyBatis-Plus 3.5.9 · Spring Security Crypto (BCrypt) · JWT |
-| 前端 | Vue 3.5 · Vite 8 · TypeScript · Element Plus · Pinia · Vue Router |
-| 数据库 | MySQL 8.0+ (InnoDB / utf8mb4) |
-| 数据库初始化 | SQL 脚本 + Python (`init_db.py`) |
+| `api/request.ts` | axios 实例 + 响应拦截器：业务成功判定 `code===0`、错误统一处理、`request_id` 提取存 sessionStorage |
+| `types/auth.ts` | 认证模块类型定义（登录/注册/刷新/改密），含 `LoginResponse` 出参结构 |
 
-## 目录结构
+### 2. API 模块 + 类型定义（9 组）
+
+| API 模块 | 类型定义 | 对应页面 |
+|----------|----------|----------|
+| `api/auth.ts` | `types/auth.ts` | 登录/注册 |
+| `api/vocabulary.ts` | `types/vocabulary.ts` | 词汇 |
+| `api/recitation.ts` | `types/recitation.ts` | 背诵 |
+| `api/practice.ts` | `types/practice.ts` | 独立刷题 |
+| `api/review.ts` | `types/review.ts` | 复习任务 |
+| `api/wrong.ts` | `types/wrong.ts` | 错题本 |
+| `api/profile.ts` | `types/profile.ts` | 个人中心 |
+| `api/class.ts` | `types/class.ts` | 班级（教师端） |
+| — | `types/index.ts` | 全局类型（ApiResponse 等） |
+
+### 3. 学生端页面（8 个）
+
+| 页面 | 说明 |
+|------|------|
+| `views/student/LoginView.vue` | 登录 / 注册，接入 `POST /auth/login`、`POST /auth/student/register` |
+| `views/student/WordsView.vue` | 词汇浏览，接入 `GET /words/search`、`GET /words/{id}` |
+| `views/student/ArticlesView.vue` | 文言文阅读 |
+| `views/student/RecitationView.vue` | 背诵模块（由空壳改为真实功能） |
+| `views/student/PracticeView.vue` | 独立刷题（创建会话 / 拉题 / 提交作答 / 交卷） |
+| `views/student/ReviewView.vue` | 复习任务 |
+| `views/student/WrongView.vue` | 错题本 |
+| `views/student/ProfileView.vue` | 个人中心 |
+
+### 4. 教师端存根兼容（1 个）
+
+| 文件 | 说明 |
+|------|------|
+| `views/teacher/ClassesView.vue` | 班级管理，兼容 5 个存根接口，空数组不崩溃 |
+
+---
+
+## 二、验证情况
+
+- 通过 `vue-tsc` 类型检查，0 报错。
+- 通过 `vite build` 生产构建，0 报错。
+- 后端 8080 联调抽查：登录、词汇搜索/详情、练习会话、错题本等接口返回 `code=0`。
+
+---
+
+## 三、联调待确认项（与甲对齐）
+
+1. **教师端登录字段**：前端 `TeacherLoginRequest` 传 `account`，后端 `LoginRequest` 仅 `studentNumber`，需后端补 `account` 或前端改传 `student_number`。
+2. **创建练习会话入参**：前端传 `unit_id`+`question_count`，后端 `PracticeSessions` 仅 `bank_id`，需后端扩展字段。
+3. **练习会话出参**：前端期望 `status(string)/total_count/answered_count`，后端返回 `status(int)/bank_id`，需对齐契约。
+
+---
+
+## 四、文件清单
 
 ```
-文言斩APP/
-├── backend/                     # 后端 Spring Boot 项目
-│   ├── src/main/java/com/wenyan/wenyanzhan/
-│   │   ├── controller/          # 控制器
-│   │   ├── service/             # 业务逻辑
-│   │   ├── mapper/              # MyBatis-Plus Mapper
-│   │   ├── entity/              # 实体类（31 个表）
-│   │   ├── config/              # 配置类（CORS / 全局异常 / MyBatis-Plus）
-│   │   ├── interceptor/         # 认证拦截器
-│   │   ├── dto/                 # 请求/响应 DTO
-│   │   ├── common/              # 通用响应封装
-│   │   └── utils/               # 工具类（JWT / 密码加密）
-│   ├── src/main/resources/
-│   │   ├── application.yml      # Spring Boot 配置
-│   │   ├── schema.sql           # 建表脚本（27 张表）
-│   │   └── data.sql             # 初始系统数据（用户/班级/偏好）
-│   ├── sql/                     # 种子数据 SQL
-│   │   ├── seed_words.sql          # 120 实词 + 义项
-│   │   ├── seed_handbook.sql       # 古今异义/虚词/通假补充
-│   │   ├── seed_questions.sql      # 知识点/题库/题目
-│   │   ├── seed_zhuanti.sql        # 通假字/古今异义专项
-│   │   └── seed_zhuanti_choice.sql # 专项选择题变体
-│   ├── init_db.py               # 数据库初始化脚本（Python）
-│   └── pom.xml
-├── front/                       # 前端 Vue 3 项目
-│   ├── src/
-│   │   ├── api/                 # 接口封装
-│   │   ├── views/               # 页面组件
-│   │   ├── components/          # 公共组件
-│   │   ├── router/              # 路由配置
-│   │   ├── stores/              # Pinia 状态管理
-│   │   ├── types/               # TypeScript 类型定义
-│   │   └── styles/              # 全局样式
-│   └── package.json
-├── .gitignore
-└── README.md
+front/src/
+├── api/
+│   ├── request.ts          # 全局请求适配
+│   ├── auth.ts             # 认证模块
+│   ├── vocabulary.ts       # 词汇模块
+│   ├── recitation.ts       # 背诵模块
+│   ├── practice.ts         # 练习模块
+│   ├── review.ts           # 复习模块
+│   ├── wrong.ts            # 错题模块
+│   ├── profile.ts          # 个人中心
+│   └── class.ts            # 班级模块
+├── types/
+│   ├── index.ts            # 全局类型
+│   ├── auth.ts
+│   ├── vocabulary.ts
+│   ├── recitation.ts
+│   ├── practice.ts
+│   ├── review.ts
+│   ├── wrong.ts
+│   ├── profile.ts
+│   └── class.ts
+└── views/
+    ├── student/
+    │   ├── LoginView.vue
+    │   ├── WordsView.vue
+    │   ├── ArticlesView.vue
+    │   ├── RecitationView.vue
+    │   ├── PracticeView.vue
+    │   ├── ReviewView.vue
+    │   ├── WrongView.vue
+    │   └── ProfileView.vue
+    └── teacher/
+        └── ClassesView.vue
 ```
 
-## 环境要求
-
-- **JDK 17** (推荐 Eclipse Temurin / Microsoft Build of OpenJDK)
-- **Node.js 18+** (推荐 20 LTS)
-- **MySQL 8.0+** (字符集 utf8mb4)
-- **Python 3.8+** (用于数据库初始化，需安装 PyMySQL)
-- **Maven 3.9+** (或使用项目自带 Maven Wrapper)
-
-## 快速启动
-
-### 第一步：初始化数据库
-
-```bash
-# 1. 安装 Python 依赖
-pip install PyMySQL
-
-# 2. 进入后端目录
-cd backend
-
-# 3. 执行初始化脚本（使用默认配置，请先修改 init_db.py 中的密码）
-python init_db.py
-
-# 如需自定义连接参数：
-python init_db.py --host localhost --port 3306 --user root --password YOUR_PASSWORD --db wenyanzhan
-
-# 如需完全重建数据库（会删除所有数据）：
-python init_db.py --reset
-```
-
-脚本会按以下顺序自动执行：
-1. `schema.sql` — 创建 27 张表
-2. `data.sql` — 插入初始用户、班级、界面偏好
-3. `seed_words.sql` — 120 个实词及义项
-4. `seed_handbook.sql` — 古今异义/虚词/通假补充
-5. `seed_questions.sql` — 知识点、题库、题目
-6. `seed_zhuanti.sql` — 通假字/古今异义专项题
-7. `seed_zhuanti_choice.sql` — 专项选择题变体
-
-### 第二步：启动后端
-
-```bash
-cd backend
-
-# 方式一：Maven 启动
-mvn spring-boot:run
-
-# 方式二：Maven Wrapper 启动
-./mvnw spring-boot:run        # Linux/Mac
-mvnw.cmd spring-boot:run      # Windows
-
-# 方式三：IDE 启动
-# 直接运行 WenYanZhanApplication.java 主类
-```
-
-后端启动后监听 `http://localhost:8080`。
-
-### 第三步：启动前端
-
-```bash
-cd front
-
-# 安装依赖
-npm install
-
-# 开发模式启动
-npm run dev
-
-# 生产构建
-npm run build
-```
-
-前端开发服务器默认监听 `http://localhost:5173`。
-
-## 测试账号
-
-初始化后可直接使用以下账号登录：
-
-| 角色 | 学号/账号 | 密码 |
-|------|-----------|------|
-| 管理员 | admin001 | admin123 |
-| 教师 | teacher001 | teacher123 |
-| 学生 | S2026001 | student123 |
-
-> 密码使用 BCrypt (cost=10) 加密存储，与后端 `PasswordUtils.java` 保持一致。
-
-## 数据库说明
-
-### 构建方式
-
-数据库采用 **SQL 脚本 + Python** 的构建方式：
-
-- **SQL 脚本**：`schema.sql` 定义表结构，`data.sql` 和 `seed_*.sql` 提供初始数据
-- **Python 脚本** (`init_db.py`)：编排执行顺序、创建数据库、处理错误恢复
-
-### 配置修改
-
-数据库连接信息在两处保持一致：
-
-1. `backend/src/main/resources/application.yml` — Spring Boot 数据源配置
-2. `backend/init_db.py` 顶部 `DEFAULT_*` 常量 — Python 初始化脚本配置
-
-修改密码后请同步更新两处。
-
-## API 概览
-
-| 模块 | 路径前缀 | 说明 |
-|------|----------|------|
-| 认证 | `/api/auth` | 登录、注册、刷新令牌 |
-| 用户 | `/api/users` | 用户信息管理 |
-| 词汇 | `/api/words` | 文言词条查询 |
-| 题库 | `/api/questions` | 题目查询与练习 |
-| 练习 | `/api/practice` | 练习会话与作答 |
-| 复习 | `/api/review` | 复习任务调度 |
-| 班级 | `/api/classes` | 班级管理 |
-| 偏好 | `/api/preferences` | 界面偏好设置 |
+> 说明：`types/index.ts` 为全局共享类型（`ApiResponse` 等），未在本轮 git 变更中，但为 API 模块编译依赖，一并纳入交付。
