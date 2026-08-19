@@ -22,3 +22,9 @@ mybatis-plus:
   global-config:
     db-config:
       id-type: auto
+
+# ==================== JWT 配置 ====================
+jwt:
+  secret: wenyanzhan-2026-secure-jwt-secret-key-64-chars-please-replace-with-openssl-rand
+  access-expiration: 1800
+  refresh-expiration: 604800
