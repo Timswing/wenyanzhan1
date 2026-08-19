@@ -53,11 +53,17 @@ public interface WrongQuestionsMapper extends BaseMapper<WrongQuestions> {
     WrongQuestions selectByUserIdAndQuestionId(@Param("userId") Long userId, @Param("questionId") Long questionId);
 
     /**
-     * 错误次数+1 并更新最后错误时间
+     * 错误次数+1 并更新最后错误时间（同时重置巩固期连对计数）
      */
-    @Update("UPDATE wrong_questions SET wrong_count = wrong_count + 1, last_wrong_at = #{lastWrongAt}, is_consolidated = 0 WHERE user_id = #{userId} AND question_id = #{questionId}")
+    @Update("UPDATE wrong_questions SET wrong_count = wrong_count + 1, correct_count = 0, last_wrong_at = #{lastWrongAt}, is_consolidated = 0 WHERE user_id = #{userId} AND question_id = #{questionId}")
     int incrementWrongCount(@Param("userId") Long userId, @Param("questionId") Long questionId,
                             @Param("lastWrongAt") LocalDateTime lastWrongAt);
+
+    /**
+     * 巩固期连续答对次数+1（答对时调用，累计到阈值后由服务层置巩固）
+     */
+    @Update("UPDATE wrong_questions SET correct_count = correct_count + 1 WHERE user_id = #{userId} AND question_id = #{questionId}")
+    int incrementCorrectCount(@Param("userId") Long userId, @Param("questionId") Long questionId);
 
     /**
      * 标记错题为已巩固/未巩固

@@ -55,6 +55,7 @@ public class AuthServiceImpl implements AuthService {
         user.setStudentName(request.getStudentName());
         user.setPasswordHash(passwordUtils.encode(request.getPassword()));
         user.setRole(request.getRole() != null ? request.getRole() : 1);
+        user.setRequestId("reg-" + System.currentTimeMillis()); // request_id 列无默认值，显式赋值
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
         usersService.save(user);

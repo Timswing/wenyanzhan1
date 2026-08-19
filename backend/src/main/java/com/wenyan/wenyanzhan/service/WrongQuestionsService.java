@@ -41,6 +41,11 @@ public interface WrongQuestionsService extends IService<WrongQuestions> {
     int incrementWrongCount(Long userId, Long questionId, LocalDateTime lastWrongAt);
 
     /**
+     * 巩固期连续答对次数+1（答对时调用）
+     */
+    int incrementCorrectCount(Long userId, Long questionId);
+
+    /**
      * 标记错题为已巩固/未巩固
      */
     int updateConsolidatedStatus(Long id, Integer isConsolidated);

@@ -47,9 +47,9 @@ public class WrongQuestions implements Serializable {
     private Integer wrongCount;
 
     /**
-     * 正确次数
+     * 正确次数（巩固期连续答对次数）
      */
-    @TableField(exist = false)
+    @TableField("correct_count")
     private Integer correctCount;
 
     /**

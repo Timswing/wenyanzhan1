@@ -44,6 +44,12 @@ public interface PracticeAttemptsMapper extends BaseMapper<PracticeAttempts> {
     @Select("SELECT * FROM practice_attempts WHERE session_id = #{sessionId}")
     List<PracticeAttempts> selectBySessionId(@Param("sessionId") Long sessionId);
 
+    /**
+     * 幂等查询：同一会话 + 快照行 + request_id 已作答
+     */
+    @Select("SELECT * FROM practice_attempts WHERE session_id = #{sessionId} AND session_item_id = #{sessionItemId} AND request_id = #{requestId} LIMIT 1")
+    PracticeAttempts selectByIdem(@Param("sessionId") Long sessionId, @Param("sessionItemId") Long sessionItemId, @Param("requestId") String requestId);
+
     @Select("SELECT * FROM practice_attempts WHERE question_id = #{questionId}")
     List<PracticeAttempts> selectByQuestionId(@Param("questionId") Long questionId);
 

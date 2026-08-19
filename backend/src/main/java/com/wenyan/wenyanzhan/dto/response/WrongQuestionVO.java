@@ -3,6 +3,7 @@ package com.wenyan.wenyanzhan.dto.response;
 import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class WrongQuestionVO implements Serializable {
@@ -14,8 +15,8 @@ public class WrongQuestionVO implements Serializable {
     private String questionContent;
     /** 题目类型：single_choice/multi_choice/translation/punctuation */
     private String questionType;
-    /** 选项（questions 无单独 options 字段，暂存题干/答案占位；后续扩展 Options 表再改） */
-    private String options;
+    /** 选项（真实化：question_options 映射 key/text，不含 is_correct） */
+    private List<OptionItem> options;
     /** 标准答案 */
     private String correctAnswer;
     /** 解析 */
@@ -25,4 +26,11 @@ public class WrongQuestionVO implements Serializable {
     private Integer isConsolidated;
     private LocalDateTime lastWrongAt;
     private LocalDateTime createdAt;
+
+    @Data
+    public static class OptionItem implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private String key;
+        private String text;
+    }
 }

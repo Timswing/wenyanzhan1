@@ -16,8 +16,15 @@ public class PracticeQuestionDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long id;
+    private Long sessionItemId;
     private String stem;
     private String questionType;
+    private Integer answerType;
+    private Boolean answered;
+    /** 仅 answered=true 时返回 */
+    private String answer;
+    /** 仅 answered=true 时返回 */
+    private String analysis;
     private List<OptionVO> options;
 
     @Data

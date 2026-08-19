@@ -14,6 +14,11 @@ spring:
 server:
   port: 8080
 
+quiz:
+  pass-ratio: 0.8            # 闯关通过阈值（阶段4）
+wrong:
+  consolidate-threshold: 2   # 错题巩固连对阈值（阶段3/6）
+
 mybatis-plus:
   type-aliases-package: com.wenyan.wenyanzhan.entity
   configuration:

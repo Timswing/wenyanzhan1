@@ -45,6 +45,11 @@ public class WrongQuestionsServiceImpl extends ServiceImpl<WrongQuestionsMapper,
     }
 
     @Override
+    public int incrementCorrectCount(Long userId, Long questionId) {
+        return baseMapper.incrementCorrectCount(userId, questionId);
+    }
+
+    @Override
     public int updateConsolidatedStatus(Long id, Integer isConsolidated) {
         return baseMapper.updateConsolidatedStatus(id, isConsolidated);
     }

@@ -22,7 +22,7 @@ public interface ReportMapper {
                    ROUND(COALESCE(SUM(pa.duration_ms), 0) / 60000) AS minutes
             FROM practice_attempts pa
             JOIN practice_sessions ps ON ps.id = pa.session_id
-            WHERE ps.user_id = #{userId}
+            WHERE ps.user_id = #{userId} AND ps.mode < 5
             """)
     Map<String, Object> practiceOverview(@Param("userId") Long userId);
 
@@ -34,7 +34,7 @@ public interface ReportMapper {
             FROM practice_attempts pa
             JOIN practice_sessions ps ON ps.id = pa.session_id
             JOIN questions q ON q.id = pa.question_id
-            WHERE ps.user_id = #{userId}
+            WHERE ps.user_id = #{userId} AND ps.mode < 5
             GROUP BY q.question_type
             """)
     List<Map<String, Object>> accuracyByType(@Param("userId") Long userId);
@@ -48,7 +48,7 @@ public interface ReportMapper {
             JOIN practice_sessions ps ON ps.id = pa.session_id
             JOIN questions q ON q.id = pa.question_id
             LEFT JOIN knowledge_points kp ON kp.id = q.knowledge_point_id
-            WHERE ps.user_id = #{userId}
+            WHERE ps.user_id = #{userId} AND ps.mode < 5
             GROUP BY kp.name
             """)
     List<Map<String, Object>> accuracyByKnowledge(@Param("userId") Long userId);
@@ -62,7 +62,7 @@ public interface ReportMapper {
             JOIN practice_sessions ps ON ps.id = pa.session_id
             JOIN questions q ON q.id = pa.question_id
             LEFT JOIN articles a ON a.id = q.article_id
-            WHERE ps.user_id = #{userId}
+            WHERE ps.user_id = #{userId} AND ps.mode < 5
             GROUP BY a.title
             """)
     List<Map<String, Object>> accuracyByArticle(@Param("userId") Long userId);
@@ -72,7 +72,7 @@ public interface ReportMapper {
             SELECT DATE(pa.created_at) AS day, COUNT(*) AS cnt, SUM(pa.is_correct) AS correct
             FROM practice_attempts pa
             JOIN practice_sessions ps ON ps.id = pa.session_id
-            WHERE ps.user_id = #{userId}
+            WHERE ps.user_id = #{userId} AND ps.mode < 5
             GROUP BY DATE(pa.created_at)
             ORDER BY day
             """)
@@ -107,7 +107,7 @@ public interface ReportMapper {
                     JOIN practice_sessions ps2 ON ps2.id = pa2.session_id
                     JOIN class_members cm2 ON cm2.user_id = ps2.user_id
                         AND cm2.class_id = #{classId} AND cm2.active_flag = 1
-                    WHERE pa2.question_id = q.id) AS attempts
+                    WHERE pa2.question_id = q.id AND ps2.mode < 5) AS attempts
             FROM wrong_questions wq
             JOIN questions q ON q.id = wq.question_id
             JOIN class_members cm ON cm.user_id = wq.user_id
@@ -235,13 +235,13 @@ public interface ReportMapper {
                  JOIN practice_attempts pa ON pa.session_id = ps.id
                  JOIN class_members cm ON cm.user_id = ps.user_id
                       AND cm.class_id = #{classId} AND cm.left_at IS NULL
-                WHERE pa.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS active_count,
+                WHERE pa.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) AND ps.mode < 5) AS active_count,
               (SELECT COUNT(*) FROM practice_attempts pa
-                 JOIN practice_sessions ps ON ps.id = pa.session_id
+                 JOIN practice_sessions ps ON ps.id = pa.session_id AND ps.mode < 5
                  JOIN class_members cm ON cm.user_id = ps.user_id
                       AND cm.class_id = #{classId} AND cm.left_at IS NULL) AS total_attempts,
               (SELECT COALESCE(SUM(pa.is_correct), 0) FROM practice_attempts pa
-                 JOIN practice_sessions ps ON ps.id = pa.session_id
+                 JOIN practice_sessions ps ON ps.id = pa.session_id AND ps.mode < 5
                  JOIN class_members cm ON cm.user_id = ps.user_id
                       AND cm.class_id = #{classId} AND cm.left_at IS NULL) AS correct
             """)
@@ -254,7 +254,7 @@ public interface ReportMapper {
             JOIN practice_sessions ps ON ps.id = pa.session_id
             JOIN class_members cm ON cm.user_id = ps.user_id
                  AND cm.class_id = #{classId} AND cm.left_at IS NULL
-            WHERE pa.created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+            WHERE pa.created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) AND ps.mode < 5
             GROUP BY DATE(pa.created_at)
             ORDER BY day
             """)

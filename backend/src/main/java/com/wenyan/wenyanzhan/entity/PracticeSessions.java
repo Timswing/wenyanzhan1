@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -57,6 +58,18 @@ public class PracticeSessions implements Serializable {
      */
     @TableField("config")
     private String config;
+
+    /**
+     * 背诵篇目ID（mode=6 时）
+     */
+    @TableField("article_id")
+    private Long articleId;
+
+    /**
+     * 结算得分（正确率*100）
+     */
+    @TableField("score")
+    private BigDecimal score;
 
     /**
      * 开始时间

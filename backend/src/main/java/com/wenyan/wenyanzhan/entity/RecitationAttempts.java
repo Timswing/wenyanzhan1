@@ -65,6 +65,18 @@ public class RecitationAttempts implements Serializable {
     private Integer durationMs;
 
     /**
+     * 请求ID（幂等）
+     */
+    @TableField("request_id")
+    private String requestId;
+
+    /**
+     * 命中挖空规则ID
+     */
+    @TableField("rule_id")
+    private Long ruleId;
+
+    /**
      * 创建时间
      */
     @TableField("created_at")

@@ -41,10 +41,10 @@ public class UserPreferences implements Serializable {
     private Integer fontSize;
 
     /**
-     * 主题：1-light 2-dark
+     * 主题：light/dark（对应表 VARCHAR 列，默认 'light'）
      */
     @TableField("theme")
-    private Integer theme;
+    private String theme;
 
     /**
      * 夜间模式：0-关 1-开

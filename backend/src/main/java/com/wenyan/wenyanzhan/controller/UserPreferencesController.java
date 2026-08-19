@@ -33,14 +33,6 @@ public class UserPreferencesController {
         FONT_SIZE_STR2INT = new HashMap<>();
         FONT_SIZE_INT2STR.forEach((k, v) -> FONT_SIZE_STR2INT.put(v, k));
     }
-    private static final Map<Integer, String> THEME_INT2STR = Map.of(
-            1, "light", 2, "dark"
-    );
-    private static final Map<String, Integer> THEME_STR2INT;
-    static {
-        THEME_STR2INT = new HashMap<>();
-        THEME_INT2STR.forEach((k, v) -> THEME_STR2INT.put(v, k));
-    }
 
     private int intFromBool(Integer b) { return (b != null && b == 1) ? 1 : 0; }
 
@@ -56,8 +48,8 @@ public class UserPreferencesController {
         Map<String, Object> resp = new HashMap<>();
         resp.put("font_size", p != null && p.getFontSize() != null
                 ? FONT_SIZE_INT2STR.getOrDefault(p.getFontSize(), "md") : "md");
-        resp.put("theme", p != null && p.getTheme() != null
-                ? THEME_INT2STR.getOrDefault(p.getTheme(), "light") : "light");
+        resp.put("theme", p != null && p.getTheme() != null && !p.getTheme().isBlank()
+                ? p.getTheme() : "light");
         resp.put("night_mode", p != null && intFromBool(p.getNightMode()) == 1);
         resp.put("follow_system", p != null && intFromBool(p.getFollowSystem()) == 1);
 
@@ -79,7 +71,7 @@ public class UserPreferencesController {
         if (fs instanceof String s) p.setFontSize(FONT_SIZE_STR2INT.getOrDefault(s, 3));
 
         Object th = body.get("theme");
-        if (th instanceof String s) p.setTheme(THEME_STR2INT.getOrDefault(s, 1));
+        if (th instanceof String s && !s.isBlank()) p.setTheme(s);
 
         Object nm = body.get("night_mode");
         if (nm instanceof Boolean b) p.setNightMode(b ? 1 : 0);

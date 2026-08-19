@@ -2,12 +2,16 @@
 
 /** 创建练习会话请求（POST /practice/sessions） */
 export interface CreatePracticeSessionRequest {
+  /** 模式：1-顺序 2-随机 3-专项 4-错题重练 */
+  mode?: number
   /** 题库ID */
   bank_id?: number
-  /** 练习范围单元ID（可选） */
+  /** 专项：单元过滤 */
   unit_id?: number
-  /** 题目数量 */
-  question_count?: number
+  /** 专项：题型过滤 */
+  question_type?: string
+  /** 题量，默认 10，上限 50 */
+  limit?: number
 }
 
 /** 练习会话信息（POST /practice/sessions 响应，对应后端 PracticeSessions 实体） */
@@ -39,6 +43,8 @@ export interface RawQuestionOption {
 /** 练习题目（GET /practice/sessions/{id}/questions 响应元素） */
 export interface PracticeQuestion {
   id: number
+  /** 会话内题目快照ID（提交作答时必传） */
+  session_item_id?: number
   /** 题干 */
   stem: string
   /** 选项列表 */
@@ -47,9 +53,11 @@ export interface PracticeQuestion {
   question_type?: string
   /** 答题类型：1-客观选择题（可缺省，视图据此判断客观题） */
   answer_type?: number
-  /** 参考答案（选择题为选项 key；主观题为文本） */
+  /** 是否已作答 */
+  answered?: boolean
+  /** 参考答案（仅已作答时返回，选择题为选项 key；主观题为文本） */
   answer?: string
-  /** 解析 */
+  /** 解析（仅已作答时返回） */
   analysis?: string
 }
 
@@ -63,9 +71,14 @@ export interface PracticeOption {
 
 /** 单题提交请求（POST /practice/sessions/{id}/answers） */
 export interface PracticeAnswerRequest {
-  question_id: number
+  /** 会话内题目快照ID（必传） */
+  session_item_id: number
   /** 学生作答的选项 key（后端 PracticeAttempts.userAnswer） */
   user_answer: string
+  /** 幂等键（必传，建议前端生成 UUID） */
+  request_id: string
+  /** 单题作答耗时（毫秒，可选） */
+  duration_ms?: number
 }
 
 /**

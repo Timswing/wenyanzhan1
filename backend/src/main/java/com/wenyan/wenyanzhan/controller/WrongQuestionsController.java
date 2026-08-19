@@ -6,8 +6,10 @@ import com.wenyan.wenyanzhan.common.ApiResponse;
 import com.wenyan.wenyanzhan.dto.request.BaseRequest;
 import com.wenyan.wenyanzhan.dto.response.PageResult;
 import com.wenyan.wenyanzhan.dto.response.WrongQuestionVO;
+import com.wenyan.wenyanzhan.entity.QuestionOptions;
 import com.wenyan.wenyanzhan.entity.Questions;
 import com.wenyan.wenyanzhan.entity.WrongQuestions;
+import com.wenyan.wenyanzhan.service.QuestionOptionsService;
 import com.wenyan.wenyanzhan.service.QuestionsService;
 import com.wenyan.wenyanzhan.service.WrongQuestionsService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,16 +34,23 @@ public class WrongQuestionsController {
 
     private final WrongQuestionsService wrongQuestionsService;
     private final QuestionsService questionsService;
+    private final QuestionOptionsService questionOptionsService;
 
     /**
      * 查询当前用户错题列表 — LEFT JOIN 返回题干/选项/解析
      * 前端：GET /wrong-questions/list
      */
     @GetMapping("/list")
-    public ApiResponse<List<WrongQuestionVO>> listWithQuestions(HttpServletRequest httpRequest) {
+    public ApiResponse<List<WrongQuestionVO>> listWithQuestions(HttpServletRequest httpRequest,
+            @RequestParam(required = false) Integer isConsolidated) {
         Long userId = (Long) httpRequest.getAttribute("userId");
         if (userId == null) userId = 1L;
         List<WrongQuestions> wrongs = wrongQuestionsService.selectByUserIdOrderByLastWrongAtDesc(userId);
+        if (isConsolidated != null) {
+            wrongs = wrongs.stream()
+                    .filter(w -> Integer.valueOf(isConsolidated).equals(w.getIsConsolidated()))
+                    .collect(Collectors.toList());
+        }
 
         Set<Long> qids = wrongs.stream()
                 .map(WrongQuestions::getQuestionId)
@@ -49,7 +58,7 @@ public class WrongQuestionsController {
                 .collect(Collectors.toSet());
 
         Map<Long, Questions> qMap = qids.isEmpty() ? Map.of()
-                : questionsService.listByIds(qids).stream()
+                : questionsService.selectByIds(new ArrayList<>(qids)).stream()
                         .collect(Collectors.toMap(Questions::getId, Function.identity()));
 
         List<WrongQuestionVO> vos = new ArrayList<>(wrongs.size());
@@ -66,13 +75,28 @@ public class WrongQuestionsController {
             if (q != null) {
                 vo.setQuestionContent(q.getStem());
                 vo.setQuestionType(q.getQuestionType());
-                vo.setOptions(q.getAnswer()); // 暂无独立选项表，先占位
+                vo.setOptions(buildOptions(q.getId()));
                 vo.setCorrectAnswer(q.getAnswer());
                 vo.setAnalysis(q.getAnalysis());
             }
             vos.add(vo);
         }
         return ApiResponse.success(vos);
+    }
+
+    private List<WrongQuestionVO.OptionItem> buildOptions(Long questionId) {
+        List<WrongQuestionVO.OptionItem> items = new ArrayList<>();
+        List<QuestionOptions> opts = questionOptionsService.selectByQuestionIdOrderBySequence(questionId);
+        if (opts == null) {
+            return items;
+        }
+        for (int i = 0; i < opts.size(); i++) {
+            WrongQuestionVO.OptionItem item = new WrongQuestionVO.OptionItem();
+            item.setKey(String.valueOf((char) ('A' + i)));
+            item.setText(opts.get(i).getOptionText());
+            items.add(item);
+        }
+        return items;
     }
 
     /* ============ 其余接口保留 ============ */

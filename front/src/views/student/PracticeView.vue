@@ -94,7 +94,7 @@ function mapOptions(raw: RawQuestionOption[] | null | undefined): PracticeOption
       // 优先使用后端已生成的 key/text（PracticeQuestionDTO.OptionVO），兼容旧字段
       key: o.key ?? sequenceToLetter(o.sequence ?? idx),
       text: o.text ?? o.option_text ?? '',
-      isCorrect: o.isCorrect === true || Number(o.is_correct) === 1,
+      isCorrect: Number(o.is_correct) === 1,
     }))
 }
 
@@ -161,17 +161,25 @@ function shuffle<T>(arr: T[]): T[] {
   return a
 }
 
-// ========== 创建会话（结合模式传参） ==========
+// ========== 创建会话（按模式映射后端 mode 参数） ==========
+const MODE_MAP: Record<PracticeMode, number> = {
+  顺序: 1,
+  随机: 2,
+  专项: 3,
+  错题: 4,
+}
+
 async function startSession(): Promise<void> {
   loading.value = true
   startError.value = false
   try {
     const payload: CreatePracticeSessionRequest = {
+      mode: MODE_MAP[mode.value],
       bank_id: 1,
-      question_count: 10,
+      limit: 10,
     }
-    // 专项模式：如果后端后续支持 topic / knowledge_point 字段，可在此扩展
-    // 错题模式：可扩展 bank_id = 错题本题库
+    // 专项模式：题库题目暂未按知识点挂载 unit_id（数据库 unit_id 为空），
+    // 交由后端 mode=3 抽取；知识点 chip 仅保留在 UI 标题，避免传空 unit_id 触发空集报错
     const session = await createPracticeSession(payload)
     if (!session.data) {
       startError.value = true
@@ -179,19 +187,8 @@ async function startSession(): Promise<void> {
     }
     sessionId.value = session.data.id
     const qRes = await getPracticeQuestions(session.data.id)
-    let list: PracticeQuestion[] = qRes.data ?? []
-    // 前端本地处理模式（后端尚未提供对应参数时，前端兜底）
-    if (mode.value === '随机') list = shuffle(list)
-    if (mode.value === '专项' && topic.value !== '全部') {
-      // 兜底：本地按题干包含关键字粗略过滤（后续后端支持字段后走 API 参数）
-      const kw = topic.value
-      list = list.filter((q) => (q.stem || '').includes(kw) || (q.analysis || '').includes(kw))
-    }
-    if (mode.value === '错题') {
-      // 兜底：若无错题接口则保留空列表，UI 显示空态
-      list = list.filter((q) => (q as PracticeQuestion & { is_wrong?: boolean }).is_wrong)
-    }
-    questions.value = list
+    // 抽题/专项/错题由后端 mode 处理，前端不再 shuffle/过滤，保持快照顺序
+    questions.value = qRes.data ?? []
     currentIndex.value = 0
     answeredCount.value = 0
     correctCount.value = 0
@@ -252,8 +249,9 @@ async function onCheckAnswer(): Promise<void> {
   submitting.value = true
   try {
     const res = await submitPracticeAnswer(sessionId.value, {
-      question_id: q.id,
+      session_item_id: q.session_item_id ?? 0,
       user_answer: userAnswer,
+      request_id: crypto?.randomUUID?.() ?? `req-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     })
     const data = (res.data ?? {}) as Partial<PracticeAttemptResult>
     // 优先信任后端判定（后端已基于 question_options.is_correct 计算）；
