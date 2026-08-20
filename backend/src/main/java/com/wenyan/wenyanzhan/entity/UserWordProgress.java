@@ -59,16 +59,16 @@ public class UserWordProgress implements Serializable {
     private Integer learnCount;
 
     /**
-     * 复习次数
+     * 累计答错次数
      */
-    @TableField(exist = false)
-    private Integer reviewCount;
+    @TableField("error_count")
+    private Integer errorCount;
 
     /**
-     * 错误次数
+     * 连续答对次数
      */
-    @TableField(exist = false)
-    private Integer errorCount;
+    @TableField("streak")
+    private Integer streak;
 
     /**
      * 上次学习时间

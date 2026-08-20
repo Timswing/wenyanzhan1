@@ -26,7 +26,8 @@ public interface WordsMapper extends BaseMapper<Words> {
             ORDER BY id DESC
             </script>
             """)
-    IPage<Words> selectPageWithCondition(Page<Words> page, @Param("wordType") Integer wordType,
+    IPage<Words> selectPageWithCondition(Page<Words> page,
+                                         @Param("wordType") Integer wordType,
                                          @Param("unitId") Long unitId,
                                          @Param("status") Integer status,
                                          @Param("keyword") String keyword);
@@ -47,11 +48,11 @@ public interface WordsMapper extends BaseMapper<Words> {
     @Select("SELECT * FROM words WHERE unit_id = #{unitId} AND status = 1")
     List<Words> selectByUnitId(@Param("unitId") Long unitId);
 
-    /**
-     * 统计单元下词条数
-     */
     @Select("SELECT COUNT(*) FROM words WHERE unit_id = #{unitId} AND status != 2")
     int countByUnitId(@Param("unitId") Long unitId);
+
+    @Select("SELECT COUNT(*) FROM words WHERE status = 1")
+    int countPublished();
 
     @Update("UPDATE words SET status = 2 WHERE id = #{id}")
     int softDeleteById(@Param("id") Long id);

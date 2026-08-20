@@ -1,13 +1,94 @@
 <script setup lang="ts">
 // A-19 背诵报告（篇目信息 · 核心统计 · 易错句 · 复习建议）
-// 数据来自 @/mock/data（mockRecitationReport），不调真实接口
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { mockRecitationReport } from '@/mock/data'
+// TODO: 后端 /report/recitation/{articleId} 接口字段待补齐（getMyRecitationReport），
+//       当前用占位数据渲染，接口就绪后替换 fetchReport 内调用即可。
+// 时间规范：后端返回 yyyy-MM-dd'T'HH:mm:ss'Z' (UTC)，前端用原生 Date 处理，
+//           例：new Date(iso).toISOString().slice(0, 10)，禁止引入 dayjs 等。
+import { ref, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import ErrorTip from '@/components/ErrorTip.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
+const route = useRoute()
 
-const report = ref({ ...mockRecitationReport })
+// 路由参数 articleId（路由暂未配置动态段，兼容 params/query 与默认值）
+const articleId = Number(route.params.articleId ?? route.query.articleId ?? 1) || 1
+
+// ========== 类型定义（snake_case 对齐后端契约）==========
+interface ErrorSentence {
+  id: number
+  sentence: string
+  error_blank: string
+  correct_answer: string
+  error_count: number
+}
+interface Suggestion {
+  id: number
+  type: string
+  title: string
+  reason: string
+}
+interface RecitationStats {
+  completion: number
+  blank_accuracy: number
+  reading_minutes: number
+  practice_count: number
+}
+interface RecitationReportData {
+  article_id: number
+  title: string
+  author: string
+  dynasty: string
+  total_chars: number
+  stats: RecitationStats
+  error_sentences: ErrorSentence[]
+  suggestions: Suggestion[]
+}
+
+// ========== 三态 ==========
+const loading = ref(false)
+const error = ref(false)
+const errorMsg = ref('')
+const report = ref<RecitationReportData | null>(null)
+
+// TODO: 后端补齐 getMyRecitationReport(articleId)（GET /report/recitation/{articleId}）后替换为真实调用
+async function fetchReport(): Promise<void> {
+  loading.value = true
+  error.value = false
+  try {
+    // const { data } = await getMyRecitationReport(articleId)
+    // report.value = data
+    // 占位数据，结构与 mock 对齐，待后端接口就绪后替换
+    report.value = {
+      article_id: articleId,
+      title: '岳阳楼记',
+      author: '范仲淹',
+      dynasty: '北宋',
+      total_chars: 368,
+      stats: { completion: 80, blank_accuracy: 90, reading_minutes: 24, practice_count: 3 },
+      error_sentences: [
+        { id: 1, sentence: '衔远山，吞长江，浩浩汤汤，横无际涯', error_blank: '极涯', correct_answer: '际涯', error_count: 3 },
+        { id: 2, sentence: '日星隐曜，山岳潜形', error_blank: '隐跃', correct_answer: '隐曜', error_count: 2 },
+        { id: 3, sentence: '上下天光，一碧万顷', error_blank: '壁', correct_answer: '碧', error_count: 2 },
+        { id: 4, sentence: '长烟一空，皓月千里', error_blank: '浩', correct_answer: '皓', error_count: 1 },
+      ],
+      suggestions: [
+        { id: 1, type: '背诵', title: '重背第三段「春和景明」', reason: '该段挖空正确率仅 60%，建议结合译文反复诵读' },
+        { id: 2, type: '词汇', title: '复习「际涯」「皓月」等高频错词', reason: '这些词在多次练习中均出现错误，需强化记忆' },
+        { id: 3, type: '刷题', title: '完成《岳阳楼记》专项选择题 10 题', reason: '通过选择题巩固词义理解，提升整体正确率' },
+      ],
+    }
+  } catch (e: unknown) {
+    error.value = true
+    errorMsg.value = e instanceof Error ? e.message : '加载背诵报告失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchReport)
 
 // ========== 样式辅助 ==========
 function suggestionTypeClass(type: string): string {
@@ -36,15 +117,21 @@ function goBack(): void {
     <header class="rpt__hero">
       <button class="rpt__back" type="button" @click="goBack">←</button>
       <div class="rpt__hero-body">
-        <h1 class="rpt__title">{{ report.title }}</h1>
-        <p class="rpt__meta">
+        <h1 class="rpt__title">{{ report?.title ?? '背诵报告' }}</h1>
+        <p v-if="report" class="rpt__meta">
           {{ report.dynasty }} · {{ report.author }} · 全文 {{ report.total_chars }} 字
         </p>
       </div>
       <div class="rpt__seal" aria-hidden="true">报</div>
     </header>
 
+    <!-- 三态：加载 / 错误 / 空 / 正常 -->
+    <LoadingSpinner v-if="loading" :size="40" tip="加载背诵报告中..." />
+    <ErrorTip v-else-if="error" title="加载失败" :message="errorMsg" @retry="fetchReport" />
+    <EmptyState v-else-if="!report" icon="📜" title="暂无背诵报告" description="还没有这篇目的背诵记录" />
+
     <!-- 核心统计卡片 -->
+    <template v-else>
     <section class="rpt__stats">
       <!-- 篇目完成度 -->
       <div class="rpt__stat-card">
@@ -145,6 +232,7 @@ function goBack(): void {
         </li>
       </ul>
     </section>
+    </template>
   </div>
 </template>
 
@@ -163,8 +251,8 @@ function goBack(): void {
   --guo-wrong-bg: rgba(184, 68, 45, 0.08);
   --guo-brush: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
 
-  min-height: 100vh;
-  padding: clamp(var(--spacing-md), 4vw, var(--spacing-lg));
+  min-height: 100%;
+  padding: clamp(6px, 0.8vw, 10px) clamp(var(--spacing-md), 4vw, var(--spacing-lg)) clamp(var(--spacing-md), 4vw, var(--spacing-lg));
   background: var(--guo-beige);
   background-image:
     radial-gradient(circle at 10% 0%, rgba(107, 168, 154, 0.08) 0%, transparent 40%),

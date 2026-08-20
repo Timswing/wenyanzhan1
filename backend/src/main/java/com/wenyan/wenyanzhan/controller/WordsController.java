@@ -4,19 +4,18 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wenyan.wenyanzhan.common.ApiResponse;
+import com.wenyan.wenyanzhan.dto.LearnResult;
 import com.wenyan.wenyanzhan.dto.request.PageQuery;
 import com.wenyan.wenyanzhan.dto.response.PageResult;
-import com.wenyan.wenyanzhan.entity.UserWordProgress;
 import com.wenyan.wenyanzhan.entity.WordMeanings;
 import com.wenyan.wenyanzhan.entity.Words;
-import com.wenyan.wenyanzhan.service.UserWordProgressService;
+import com.wenyan.wenyanzhan.service.LearningFlowService;
 import com.wenyan.wenyanzhan.service.WordMeaningsService;
 import com.wenyan.wenyanzhan.service.WordsService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,7 +33,7 @@ public class WordsController {
 
     private final WordsService wordsService;
     private final WordMeaningsService wordMeaningsService;
-    private final UserWordProgressService userWordProgressService;
+    private final LearningFlowService learningFlowService;
 
     /**
      * 搜索词条（分页）
@@ -88,28 +87,19 @@ public class WordsController {
     }
 
     /**
-     * 标记词条已学（骨架，不调用掌握度算法，仅写占位进度）
+     * 标记词条已学（接入掌握度算法 + 事件埋点）
+     * 首次学习：初始化进度（mastery=20, interval=1天, learn_count=1）
+     * 已存在：仅 learn_count+1、last_learned_at=now，不改变掌握度
      * 前端：POST /words/{id}/learn
      */
     @PostMapping("/{id}/learn")
-    public ApiResponse<Void> markLearned(@PathVariable Long id, HttpServletRequest httpRequest) {
-        Long userId = (Long) httpRequest.getAttribute("userId");
-        if (userId == null) userId = 1L; // 未登录临时兜底
-        UserWordProgress existing = userWordProgressService.selectByUserIdAndWordId(userId, id);
-        if (existing == null) {
-            UserWordProgress progress = new UserWordProgress();
-            progress.setUserId(userId);
-            progress.setWordId(id);
-            progress.setMastery(0);   // TODO: 接入算法后改为 DEFAULT_MASTERY=20
-            progress.setIsWeak(0);
-            progress.setReviewCount(0);
-            progress.setErrorCount(0);
-            progress.setNextReviewAt(LocalDateTime.now().plusDays(1));
-            progress.setCreatedAt(LocalDateTime.now());
-            progress.setUpdatedAt(LocalDateTime.now());
-            userWordProgressService.save(progress);
-        }
-        return ApiResponse.success(null, "已记录学习");
+    public ApiResponse<LearnResult> markLearned(@PathVariable Long id, HttpServletRequest httpRequest) {
+        Object userIdAttribute = httpRequest.getAttribute("userId");
+        Long userId = userIdAttribute instanceof Number number ? number.longValue() : 1L;
+        String requestId = httpRequest.getHeader("X-Request-Id");
+
+        LearnResult result = learningFlowService.learnWord(userId, id, requestId);
+        return ApiResponse.success(result, "已记录学习");
     }
 
     /* ---------- 原有接口保留，路径兼容（Result→ApiResponse，getPageNum→getPage）---------- */

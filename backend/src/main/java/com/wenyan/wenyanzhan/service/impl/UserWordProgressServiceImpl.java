@@ -55,8 +55,17 @@ public class UserWordProgressServiceImpl extends ServiceImpl<UserWordProgressMap
     }
 
     @Override
-    public int updateProgress(Long userId, Long wordId, Integer mastery, Integer isWeak, LocalDateTime lastLearnedAt, LocalDateTime nextReviewAt, Integer reviewIntervalDays, Integer status) {
-        return baseMapper.updateProgress(userId, wordId, mastery, isWeak, lastLearnedAt, nextReviewAt, reviewIntervalDays, status);
+    public int updateProgress(Long userId, Long wordId, Integer mastery, Integer isWeak,
+                              Integer errorCount, Integer streak,
+                              LocalDateTime lastLearnedAt, LocalDateTime nextReviewAt,
+                              Integer reviewIntervalDays, Integer status) {
+        return baseMapper.updateProgress(userId, wordId, mastery, isWeak, errorCount, streak,
+                lastLearnedAt, nextReviewAt, reviewIntervalDays, status);
+    }
+
+    @Override
+    public int incrementLearnCount(Long userId, Long wordId, LocalDateTime now) {
+        return baseMapper.incrementLearnCount(userId, wordId, now);
     }
 
     @Override

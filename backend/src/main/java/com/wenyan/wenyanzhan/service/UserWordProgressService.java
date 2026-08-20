@@ -51,9 +51,17 @@ public interface UserWordProgressService extends IService<UserWordProgress> {
     int countByUserId(Long userId);
 
     /**
-     * 更新学习进度（间隔重复算法核心：学习后更新掌握度、复习间隔、下次复习时间）
+     * 更新掌握度、复习间隔、下次复习时间和答题计数。
      */
-    int updateProgress(Long userId, Long wordId, Integer mastery, Integer isWeak, LocalDateTime lastLearnedAt, LocalDateTime nextReviewAt, Integer reviewIntervalDays, Integer status);
+    int updateProgress(Long userId, Long wordId, Integer mastery, Integer isWeak,
+                       Integer errorCount, Integer streak,
+                       LocalDateTime lastLearnedAt, LocalDateTime nextReviewAt,
+                       Integer reviewIntervalDays, Integer status);
+
+    /**
+     * 仅增加学习次数并刷新最后学习时间（不改变掌握度、间隔等）——用于"标记已学"接口
+     */
+    int incrementLearnCount(Long userId, Long wordId, LocalDateTime now);
 
     /**
      * 根据用户ID删除全部进度（用户注销时用）

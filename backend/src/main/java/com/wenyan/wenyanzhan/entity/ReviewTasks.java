@@ -1,5 +1,6 @@
 package com.wenyan.wenyanzhan.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -77,9 +78,15 @@ public class ReviewTasks implements Serializable {
     private LocalDateTime completedAt;
 
     /**
-     * 是否挂起：0-否 1-是
+     * 答题请求幂等键。
      */
-    @TableField("pending_flag")
+    @TableField("request_id")
+    private String requestId;
+
+    /**
+     * 是否挂起（生成列，由 status=0 自动计算，禁止 insert/update）
+     */
+    @TableField(value = "pending_flag", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     private Integer pendingFlag;
 
     /**

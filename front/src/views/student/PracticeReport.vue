@@ -1,26 +1,103 @@
 <script setup lang="ts">
 // A-20 训练报告（总览 · 四维度 CSS 条形图 · 维度切换）
-// 数据来自 @/mock/data（mockPracticeReport），不调真实接口
-import { ref, computed } from 'vue'
+// TODO: 后端 /report/practice 汇总接口字段待补齐（getMyPracticeReport），
+//       当前用占位数据渲染，接口就绪后替换 fetchReport 内调用即可。
+// 时间规范：后端返回 yyyy-MM-dd'T'HH:mm:ss'Z' (UTC)，前端用原生 Date 处理，
+//           例：new Date(iso).toISOString().slice(0, 10)，禁止引入 dayjs 等。
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { mockPracticeReport } from '@/mock/data'
-import type { MockPracticeBar } from '@/mock/data'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import ErrorTip from '@/components/ErrorTip.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 
-const report = ref({ ...mockPracticeReport })
+// ========== 类型定义（snake_case 对齐后端契约）==========
+interface PracticeBar {
+  label: string
+  value: number // 正确率 0~100
+  count: number // 题量
+}
+interface PracticeOverview {
+  total_questions: number
+  avg_accuracy: number
+  total_minutes: number
+  streak_days: number
+}
+interface PracticeReportData {
+  overview: PracticeOverview
+  by_type: PracticeBar[]
+  by_knowledge: PracticeBar[]
+  by_article: PracticeBar[]
+  by_time: PracticeBar[]
+}
+
+// ========== 三态 ==========
+const loading = ref(false)
+const error = ref(false)
+const errorMsg = ref('')
+const report = ref<PracticeReportData | null>(null)
+
+// TODO: 后端补齐 getMyPracticeReport()（GET /report/practice）后替换为真实调用
+async function fetchReport(): Promise<void> {
+  loading.value = true
+  error.value = false
+  try {
+    // const { data } = await getMyPracticeReport()
+    // report.value = data
+    // 占位数据，结构与 mock 对齐，待后端接口就绪后替换
+    report.value = {
+      overview: { total_questions: 248, avg_accuracy: 84, total_minutes: 312, streak_days: 8 },
+      by_type: [
+        { label: '单选题', value: 88, count: 120 },
+        { label: '多选题', value: 72, count: 48 },
+        { label: '填空题', value: 91, count: 56 },
+        { label: '判断题', value: 95, count: 24 },
+      ],
+      by_knowledge: [
+        { label: '一词多义', value: 79, count: 68 },
+        { label: '古今异义', value: 86, count: 52 },
+        { label: '词义辨析', value: 73, count: 44 },
+        { label: '虚词用法', value: 92, count: 38 },
+        { label: '特殊句式', value: 68, count: 46 },
+      ],
+      by_article: [
+        { label: '岳阳楼记', value: 90, count: 62 },
+        { label: '桃花源记', value: 82, count: 54 },
+        { label: '陋室铭', value: 88, count: 38 },
+        { label: '醉翁亭记', value: 71, count: 48 },
+        { label: '爱莲说', value: 85, count: 46 },
+      ],
+      by_time: [
+        { label: '本周', value: 87, count: 68 },
+        { label: '上周', value: 81, count: 62 },
+        { label: '两周前', value: 76, count: 54 },
+        { label: '三周前', value: 84, count: 64 },
+      ],
+    }
+  } catch (e: unknown) {
+    error.value = true
+    errorMsg.value = e instanceof Error ? e.message : '加载训练报告失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchReport)
 
 // ========== 维度切换 ==========
 type Dimension = '题型' | '知识点' | '篇目' | '时间'
 const dimensions: Dimension[] = ['题型', '知识点', '篇目', '时间']
 const activeDim = ref<Dimension>('题型')
 
-const dimensionData = computed<MockPracticeBar[]>(() => {
+const dimensionData = computed<PracticeBar[]>(() => {
+  if (!report.value) return []
   switch (activeDim.value) {
     case '题型': return report.value.by_type
     case '知识点': return report.value.by_knowledge
     case '篇目': return report.value.by_article
     case '时间': return report.value.by_time
+    default: return []
   }
 })
 
@@ -37,6 +114,13 @@ function barColor(value: number): string {
   if (value >= 70) return '#d4a84b'
   return 'var(--guo-wrong)'
 }
+
+// 薄弱项：正确率最低的维度项
+const weakest = computed<PracticeBar | null>(() => {
+  const list = dimensionData.value
+  if (list.length === 0) return null
+  return list.reduce((min, cur) => (cur.value < min.value ? cur : min), list[0])
+})
 
 function goBack(): void {
   router.back()
@@ -55,7 +139,13 @@ function goBack(): void {
       <div class="pr__seal" aria-hidden="true">练</div>
     </header>
 
+    <!-- 三态：加载 / 错误 / 空 / 正常 -->
+    <LoadingSpinner v-if="loading" :size="40" tip="加载训练报告中..." />
+    <ErrorTip v-else-if="error" title="加载失败" :message="errorMsg" @retry="fetchReport" />
+    <EmptyState v-else-if="!report" icon="📊" title="暂无训练数据" description="还没有练习记录，去刷题看看吧" />
+
     <!-- 训练总览 -->
+    <template v-else>
     <section class="pr__overview">
       <!-- 累计刷题 -->
       <div class="pr__ov-card">
@@ -138,12 +228,11 @@ function goBack(): void {
       <p class="pr__weak-desc">
         当前「{{ activeDim }}」维度中，正确率最低的项目需要重点复习。
       </p>
-      <div class="pr__weak-tag">
-        {{ dimensionData.reduce((min, cur) => cur.value < min.value ? cur : min, dimensionData[0]).label }}
-        ·
-        {{ dimensionData.reduce((min, cur) => cur.value < min.value ? cur : min, dimensionData[0]).value }}%
+      <div v-if="weakest" class="pr__weak-tag">
+        {{ weakest.label }} · {{ weakest.value }}%
       </div>
     </section>
+    </template>
   </div>
 </template>
 
@@ -161,8 +250,8 @@ function goBack(): void {
   --guo-wrong: #b8442d;
   --guo-brush: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
 
-  min-height: 100vh;
-  padding: clamp(var(--spacing-md), 4vw, var(--spacing-lg));
+  min-height: 100%;
+  padding: clamp(6px, 0.8vw, 10px) clamp(var(--spacing-md), 4vw, var(--spacing-lg)) clamp(var(--spacing-md), 4vw, var(--spacing-lg));
   background: var(--guo-beige);
   background-image:
     radial-gradient(circle at 10% 0%, rgba(107, 168, 154, 0.08) 0%, transparent 40%),

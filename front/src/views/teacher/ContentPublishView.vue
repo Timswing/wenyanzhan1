@@ -1,9 +1,7 @@
 <script setup lang="ts">
 // A-26 内容发布管理
-// 篇目 / 词条：真实接口（/articles、/words、/word-meanings）；题库：@/mock/data 本地模拟（后端未提供教师题库 CRUD）
+// 篇目 / 词条 / 题库 / 挖空规则：全部走真实接口
 import { ref, onMounted } from 'vue'
-import { mockQuizBank } from '@/mock/data'
-import type { MockQuizQuestion } from '@/mock/data'
 import {
   getUnits,
   searchWords,
@@ -21,15 +19,36 @@ import {
   deleteArticleItem,
   type ArticleRow,
 } from '@/api/articles'
+import { request } from '@/api/request'
+import type { ApiResponse } from '@/types'
+import {
+  getQuestionBankPage,
+  createQuestionBank,
+  updateQuestionBank,
+  deleteQuestionBank,
+  getQuestionPage,
+  createQuestion,
+  updateQuestion,
+  deleteQuestion,
+  type QuestionBank,
+  type QuestionRow,
+  type QuestionOption,
+} from '@/api/question'
+import {
+  getClozeRules,
+  createClozeRule,
+  deleteClozeRule,
+  type ClozeRule,
+} from '@/api/cloze'
 import Toast from '@/components/Toast.vue'
 
-type TabKey = 'article' | 'word' | 'quiz'
-type QuizType = MockQuizQuestion['question_type']
+type TabKey = 'article' | 'word' | 'quiz' | 'cloze'
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: 'article', label: '篇目' },
   { key: 'word', label: '词条' },
   { key: 'quiz', label: '题库' },
+  { key: 'cloze', label: '挖空规则' },
 ]
 
 const activeTab = ref<TabKey>('article')
@@ -57,6 +76,9 @@ onMounted(() => {
   loadArticles()
   loadUnits()
   loadWords()
+  loadQuizBanks()
+  loadQuizzes()
+  loadClozeRules()
 })
 
 async function toggleArticleStatus(a: ArticleRow): Promise<void> {
@@ -85,8 +107,326 @@ function articleStatusLabel(s: number): string {
   return s === 1 ? '已发布' : s === 2 ? '已下线' : '草稿'
 }
 
-// 数据（本地副本，支持 CRUD）
-const quizzes = ref<MockQuizQuestion[]>([...mockQuizBank])
+// ===== 题库与题目（真实接口） =====
+const quizBanks = ref<QuestionBank[]>([])
+const quizzes = ref<QuestionRow[]>([])
+const quizTotal = ref(0)
+const quizzesLoading = ref(false)
+const selectedBankId = ref<number | undefined>(undefined)
+const quizTypeOptions: { value: string; label: string }[] = [
+  { value: 'single_choice', label: '单选题' },
+  { value: 'multi_choice', label: '多选题' },
+  { value: 'fill_blank', label: '填空题' },
+  { value: 'translation', label: '翻译题' },
+  { value: 'punctuation', label: '断句题' },
+]
+
+async function loadQuizBanks(): Promise<void> {
+  try {
+    const res = await getQuestionBankPage({ page: 1, page_size: 100 })
+    quizBanks.value = res.data?.items ?? []
+  } catch {
+    quizBanks.value = []
+  }
+}
+
+async function loadQuizzes(): Promise<void> {
+  quizzesLoading.value = true
+  try {
+    const res = await getQuestionPage({
+      page: 1,
+      page_size: 100,
+      bank_id: selectedBankId.value,
+    })
+    quizzes.value = res.data?.items ?? []
+    quizTotal.value = res.data?.total ?? 0
+  } catch {
+    quizzes.value = []
+    quizTotal.value = 0
+  } finally {
+    quizzesLoading.value = false
+  }
+}
+
+function quizTypeLabel(t?: string): string {
+  return quizTypeOptions.find((o) => o.value === t)?.label ?? t ?? '未知题型'
+}
+
+function bankName(id?: number): string {
+  if (!id) return '未分题库'
+  return quizBanks.value.find((b) => b.id === id)?.name ?? `题库${id}`
+}
+
+function questionStatusLabel(s?: number): string {
+  return s === 1 ? '已发布' : s === 2 ? '已下线' : '草稿'
+}
+
+// ===== 题库表单（新建题库） =====
+const bankForm = ref({
+  name: '',
+  bank_type: 2,
+  publish: true,
+})
+
+function resetBank(): void {
+  bankForm.value = { name: '', bank_type: 2, publish: true }
+}
+
+async function submitBank(): Promise<void> {
+  if (!bankForm.value.name.trim()) {
+    showToast('warning', '请输入题库名称')
+    return
+  }
+  try {
+    await createQuestionBank({
+      name: bankForm.value.name.trim(),
+      bank_type: bankForm.value.bank_type,
+      unit_id: selectedBankId.value ? undefined : undefined,
+      status: bankForm.value.publish ? 1 : 0,
+    })
+    closeModal()
+    showToast('success', '题库已创建')
+    await loadQuizBanks()
+  } catch {
+    showToast('error', '创建题库失败，请重试')
+  }
+}
+
+async function toggleBankStatus(b: QuestionBank): Promise<void> {
+  const next = b.status === 1 ? 0 : 1
+  try {
+    await updateQuestionBank({ id: b.id, status: next })
+    b.status = next
+    showToast('success', next === 1 ? '题库已发布' : '题库已下架')
+  } catch {
+    showToast('error', '操作失败，请重试')
+  }
+}
+
+async function removeBank(b: QuestionBank): Promise<void> {
+  try {
+    await deleteQuestionBank(b.id)
+    quizBanks.value = quizBanks.value.filter((x) => x.id !== b.id)
+    if (selectedBankId.value === b.id) {
+      selectedBankId.value = undefined
+    }
+    showToast('success', '题库已删除')
+    await loadQuizzes()
+  } catch {
+    showToast('error', '删除失败，请重试')
+  }
+}
+
+// ===== 题目表单（含选项） =====
+const quizForm = ref({
+  stem: '',
+  question_type: 'single_choice',
+  bank_id: undefined as number | undefined,
+  difficulty: 2,
+  optionA: '',
+  optionB: '',
+  optionC: '',
+  optionD: '',
+  correct: 'A',
+  explanation: '',
+})
+
+function resetQuiz(): void {
+  quizForm.value = {
+    stem: '',
+    question_type: 'single_choice',
+    bank_id: selectedBankId.value,
+    difficulty: 2,
+    optionA: '',
+    optionB: '',
+    optionC: '',
+    optionD: '',
+    correct: 'A',
+    explanation: '',
+  }
+}
+
+function buildOptions(): QuestionOption[] {
+  const optionVals = [quizForm.value.optionA, quizForm.value.optionB, quizForm.value.optionC, quizForm.value.optionD]
+  const correctIdx = ['A', 'B', 'C', 'D'].indexOf(quizForm.value.correct)
+  return optionVals
+    .map((text, idx) => ({
+      text,
+      is_correct: idx === correctIdx ? 1 : 0,
+    }))
+    .filter((o) => o.text.trim())
+}
+
+async function submitQuiz(): Promise<void> {
+  const f = quizForm.value
+  if (!f.stem.trim()) {
+    showToast('warning', '请输入题干')
+    return
+  }
+  if (!f.optionA.trim() || !f.optionB.trim()) {
+    showToast('warning', '至少填写 A、B 两个选项')
+    return
+  }
+  try {
+    await createQuestion({
+      bank_id: f.bank_id,
+      question_type: f.question_type,
+      answer_type: f.question_type === 'single_choice' || f.question_type === 'multi_choice' ? 1 : 2,
+      stem: f.stem.trim(),
+      answer: f.correct,
+      analysis: f.explanation.trim() || undefined,
+      difficulty: f.difficulty,
+      status: 1,
+      options: buildOptions(),
+    })
+    closeModal()
+    showToast('success', '题目已发布')
+    await loadQuizzes()
+  } catch {
+    showToast('error', '题目发布失败，请重试')
+  }
+}
+
+async function toggleQuestionStatus(q: QuestionRow): Promise<void> {
+  const next = q.status === 1 ? 0 : 1
+  try {
+    await updateQuestion({ id: q.id, status: next })
+    q.status = next
+    showToast('success', next === 1 ? '题目已发布' : '题目已下架')
+  } catch {
+    showToast('error', '操作失败，请重试')
+  }
+}
+
+async function removeQuestion(q: QuestionRow): Promise<void> {
+  try {
+    await deleteQuestion(q.id)
+    quizzes.value = quizzes.value.filter((x) => x.id !== q.id)
+    quizTotal.value = Math.max(0, quizTotal.value - 1)
+    showToast('success', '题目已删除')
+  } catch {
+    showToast('error', '删除失败，请重试')
+  }
+}
+
+// ===== 挖空规则（真实接口） =====
+const clozeRules = ref<ClozeRule[]>([])
+const clozeTotal = ref(0)
+const clozeLoading = ref(false)
+const clozeArticleId = ref<number | undefined>(undefined)
+
+const clozeTypeOptions = [
+  { value: 1, label: '关键字' },
+  { value: 2, label: '词组' },
+  { value: 3, label: '整句' },
+]
+
+async function loadClozeRules(): Promise<void> {
+  clozeLoading.value = true
+  try {
+    const res = await getClozeRules({ article_id: clozeArticleId.value, page: 1, size: 100 })
+    clozeRules.value = res.data?.records ?? []
+    clozeTotal.value = res.data?.total ?? 0
+  } catch {
+    clozeRules.value = []
+    clozeTotal.value = 0
+  } finally {
+    clozeLoading.value = false
+  }
+}
+
+function clozeTypeLabel(t?: number): string {
+  return clozeTypeOptions.find((o) => o.value === t)?.label ?? `类型${t}`
+}
+
+// ===== 句子列表（挖空规则选择用） =====
+interface SentenceRow {
+  id: number
+  article_id?: number
+  sequence?: number
+  original_text?: string
+}
+
+const sentences = ref<SentenceRow[]>([])
+
+async function loadSentences(articleId?: number): Promise<void> {
+  sentences.value = []
+  if (!articleId) return
+  try {
+    const res = await request.get(
+      `/article-sentences/article/${articleId}`,
+    ) as unknown as ApiResponse<SentenceRow[]>
+    sentences.value = res.data ?? []
+  } catch {
+    sentences.value = []
+  }
+}
+
+function sentenceText(id?: number): string {
+  const s = sentences.value.find((x) => x.id === id)
+  return s?.original_text ? `#${s.sequence ?? ''} ${s.original_text}` : `句子 #${id}`
+}
+
+// ===== 挖空规则表单 =====
+const clozeForm = ref({
+  sentence_id: undefined as number | undefined,
+  cloze_type: 2,
+  position: '',
+  answer: '',
+  hint: '',
+})
+
+function resetCloze(): void {
+  clozeForm.value = {
+    sentence_id: undefined,
+    cloze_type: 2,
+    position: '',
+    answer: '',
+    hint: '',
+  }
+}
+
+async function submitCloze(): Promise<void> {
+  const f = clozeForm.value
+  if (!clozeArticleId.value) {
+    showToast('warning', '请先选择篇目')
+    return
+  }
+  if (!f.sentence_id) {
+    showToast('warning', '请选择句子')
+    return
+  }
+  if (!f.answer.trim()) {
+    showToast('warning', '请输入挖空答案')
+    return
+  }
+  try {
+    await createClozeRule({
+      article_id: clozeArticleId.value,
+      sentence_id: f.sentence_id,
+      cloze_type: f.cloze_type,
+      position: f.position.trim() || undefined,
+      answer: f.answer.trim(),
+      hint: f.hint.trim() || undefined,
+    })
+    closeModal()
+    showToast('success', '挖空规则已创建')
+    await loadClozeRules()
+  } catch {
+    showToast('error', '创建失败，请重试')
+  }
+}
+
+async function removeClozeRule(r: ClozeRule): Promise<void> {
+  try {
+    await deleteClozeRule(r.id!)
+    clozeRules.value = clozeRules.value.filter((x) => x.id !== r.id)
+    clozeTotal.value = Math.max(0, clozeTotal.value - 1)
+    showToast('success', '规则已删除')
+  } catch {
+    showToast('error', '删除失败，请重试')
+  }
+}
 
 // ===== 词条（真实接口） =====
 const units = ref<Unit[]>([])
@@ -141,6 +481,8 @@ function showToast(type: typeof toastType.value, message: string): void {
 
 // ========== 弹窗 ==========
 const modalVisible = ref(false)
+/** 是否处于"新建题库"独立弹窗（题库 Tab 列表顶部按钮） */
+const isBankModal = ref(false)
 
 function closeModal(): void {
   modalVisible.value = false
@@ -273,90 +615,35 @@ async function submitWord(): Promise<void> {
   }
 }
 
-// ===== 题库表单 =====
-const quizTypeOptions: { value: QuizType; label: string }[] = [
-  { value: 'meaning', label: '词义辨析' },
-  { value: 'context', label: '语境理解' },
-  { value: 'function', label: '用法判断' },
-]
-const quizForm = ref({
-  stem: '',
-  question_type: 'meaning' as QuizType,
-  unit_id: 1,
-  optionA: '',
-  optionB: '',
-  optionC: '',
-  optionD: '',
-  correct: 'A',
-  explanation: '',
-})
-
-function resetQuiz(): void {
-  quizForm.value = {
-    stem: '',
-    question_type: 'meaning',
-    unit_id: units.value[0]?.id ?? 1,
-    optionA: '',
-    optionB: '',
-    optionC: '',
-    optionD: '',
-    correct: 'A',
-    explanation: '',
-  }
-}
-
-function quizTypeLabel(t: QuizType): string {
-  return quizTypeOptions.find((o) => o.value === t)?.label ?? t
-}
-
-function submitQuiz(): void {
-  const f = quizForm.value
-  if (!f.stem.trim()) {
-    showToast('warning', '请输入题干')
-    return
-  }
-  if (!f.optionA.trim() || !f.optionB.trim()) {
-    showToast('warning', '至少填写 A、B 两个选项')
-    return
-  }
-  const optionVals = [f.optionA, f.optionB, f.optionC, f.optionD]
-  const correctIdx = ['A', 'B', 'C', 'D'].indexOf(f.correct)
-  if (correctIdx < 0 || !optionVals[correctIdx].trim()) {
-    showToast('warning', '正确答案对应的选项不能为空')
-    return
-  }
-  const id = quizzes.value.length ? Math.max(...quizzes.value.map((q) => q.id)) + 1 : 1
-  const options = [
-    { key: 'A', text: f.optionA.trim() },
-    { key: 'B', text: f.optionB.trim() },
-    { key: 'C', text: f.optionC.trim() },
-    { key: 'D', text: f.optionD.trim() },
-  ].filter((o) => o.text)
-  quizzes.value.unshift({
-    id,
-    question_type: f.question_type,
-    unit_id: f.unit_id,
-    stem: f.stem.trim(),
-    options,
-    correct_answer: f.correct,
-    explanation: f.explanation.trim(),
-  })
-  closeModal()
-  showToast('success', '题目已发布')
-}
-
 // ===== 打开/提交（按当前 tab 分发） =====
 function openCreate(): void {
+  isBankModal.value = false
   if (activeTab.value === 'article') resetArticle()
   else if (activeTab.value === 'word') resetWord()
-  else resetQuiz()
+  else if (activeTab.value === 'quiz') resetQuiz()
+  else {
+    resetCloze()
+    loadSentences(clozeArticleId.value)
+  }
+  modalVisible.value = true
+}
+
+/** 新建题库弹窗（题库 Tab 专用） */
+function openBankModal(): void {
+  isBankModal.value = true
+  resetBank()
   modalVisible.value = true
 }
 
 function submitCreate(): void {
+  if (isBankModal.value) {
+    submitBank()
+    return
+  }
   if (activeTab.value === 'article') submitArticle()
   else if (activeTab.value === 'word') submitWord()
-  else submitQuiz()
+  else if (activeTab.value === 'quiz') submitQuiz()
+  else submitCloze()
 }
 
 // ===== 发布/下架 / 删除 =====
@@ -400,7 +687,7 @@ function statusLabel(s: number): string {
         <div class="pub__seal" aria-hidden="true">发</div>
         <div class="pub__brand-text">
           <h1 class="pub__title">内容发布管理</h1>
-          <p class="pub__sub">篇目 / 词条真实数据 · 题库本地模拟</p>
+          <p class="pub__sub">篇目 / 词条 / 题库 / 挖空规则 · 全部真实数据</p>
         </div>
       </div>
     </header>
@@ -418,7 +705,7 @@ function statusLabel(s: number): string {
         >
           {{ t.label }}
         </button>
-        <button class="pub__new" type="button" @click="openCreate">+ 新建{{ tabs.find((t) => t.key === activeTab)?.label }}</button>
+        <button class="pub__new" type="button" @click="openCreate">+ 新建{{ activeTab === 'quiz' ? '题目' : tabs.find((t) => t.key === activeTab)?.label }}</button>
       </div>
 
       <!-- 篇目列表（真实接口） -->
@@ -480,19 +767,91 @@ function statusLabel(s: number): string {
         </template>
       </div>
 
-      <!-- 题库列表 -->
-      <div v-else class="pub__list">
-        <div v-for="q in quizzes" :key="q.id" class="pub__item pub__item--multi">
-          <div class="pub__item-main">
-            <p class="pub__item-title">{{ q.stem }}</p>
-            <p class="pub__item-sub">
-              {{ quizTypeLabel(q.question_type) }} · {{ unitName(q.unit_id) }} · 正确答案 {{ q.correct_answer }}
-            </p>
-            <p class="pub__item-desc">{{ q.explanation || '暂无解析' }}</p>
-          </div>
-          <span class="pub__badge pub__badge--ok">已发布</span>
+      <!-- 题库列表（真实接口：题库切换 + 题目 CRUD） -->
+      <div v-else-if="activeTab === 'quiz'" class="pub__list">
+        <div class="pub__bankbar">
+          <select
+            v-model="selectedBankId"
+            class="pub__bank-select"
+            @change="loadQuizzes"
+          >
+            <option :value="undefined">全部题库</option>
+            <option v-for="b in quizBanks" :key="b.id" :value="b.id">{{ b.name }}</option>
+          </select>
+          <button class="pub__act" type="button" @click="openBankModal">新建题库</button>
         </div>
-        <p v-if="!quizzes.length" class="pub__empty">暂无题目</p>
+
+        <div v-for="b in quizBanks" :key="`bank-${b.id}`" class="pub__item">
+          <div class="pub__item-main">
+            <p class="pub__item-title">{{ b.name }}</p>
+            <p class="pub__item-sub">题库 · {{ bankName(b.id) }}</p>
+          </div>
+          <div class="pub__item-actions">
+            <span
+              class="pub__badge"
+              :class="b.status === 1 ? 'pub__badge--ok' : 'pub__badge--off'"
+            >
+              {{ questionStatusLabel(b.status) }}
+            </span>
+            <button class="pub__act" type="button" @click="toggleBankStatus(b)">
+              {{ b.status === 1 ? '下架' : '发布' }}
+            </button>
+            <button class="pub__act" type="button" @click="removeBank(b)">删除</button>
+          </div>
+        </div>
+
+        <p v-if="quizzesLoading" class="pub__empty">加载中...</p>
+        <template v-else>
+          <div v-for="q in quizzes" :key="q.id" class="pub__item pub__item--multi">
+            <div class="pub__item-main">
+              <p class="pub__item-title">{{ q.stem }}</p>
+              <p class="pub__item-sub">
+                {{ quizTypeLabel(q.question_type) }} · {{ bankName(q.bank_id) }} · 难度 {{ q.difficulty ?? '未知' }}
+              </p>
+              <p class="pub__item-desc">{{ q.analysis || '暂无解析' }}</p>
+            </div>
+            <div class="pub__item-actions">
+              <span
+                class="pub__badge"
+                :class="q.status === 1 ? 'pub__badge--ok' : 'pub__badge--off'"
+              >
+                {{ questionStatusLabel(q.status) }}
+              </span>
+              <button class="pub__act" type="button" @click="toggleQuestionStatus(q)">
+                {{ q.status === 1 ? '下架' : '发布' }}
+              </button>
+              <button class="pub__act" type="button" @click="removeQuestion(q)">删除</button>
+            </div>
+          </div>
+          <p v-if="!quizzes.length" class="pub__empty">暂无题目</p>
+        </template>
+      </div>
+
+      <!-- 挖空规则列表（真实接口） -->
+      <div v-else class="pub__list">
+        <div class="pub__bankbar">
+          <select v-model="clozeArticleId" class="pub__bank-select" @change="loadClozeRules">
+            <option :value="undefined">全部篇目</option>
+            <option v-for="a in articles" :key="a.id" :value="a.id">{{ a.title }}</option>
+          </select>
+        </div>
+        <p v-if="clozeLoading" class="pub__empty">加载中...</p>
+        <template v-else>
+          <div v-for="r in clozeRules" :key="r.id" class="pub__item pub__item--multi">
+            <div class="pub__item-main">
+              <p class="pub__item-title">{{ r.sentence_text || `句子 #${r.sentence_id}` }}</p>
+              <p class="pub__item-sub">
+                {{ clozeTypeLabel(r.cloze_type) }} · 答案：{{ r.answer }}
+              </p>
+              <p class="pub__item-desc">{{ r.hint ? `提示：${r.hint}` : '无提示' }}</p>
+            </div>
+            <div class="pub__item-actions">
+              <span class="pub__badge pub__badge--ok">启用</span>
+              <button class="pub__act" type="button" @click="removeClozeRule(r)">删除</button>
+            </div>
+          </div>
+          <p v-if="!clozeRules.length" class="pub__empty">暂无挖空规则</p>
+        </template>
       </div>
     </section>
 
@@ -501,7 +860,37 @@ function statusLabel(s: number): string {
       <Transition name="modal-fade">
         <div v-if="modalVisible" class="modal__mask" @click.self="closeModal">
           <div class="modal__card">
-            <h3 class="modal__title">新建{{ tabs.find((t) => t.key === activeTab)?.label }}</h3>
+            <h3 class="modal__title">新建{{ isBankModal ? '题库' : tabs.find((t) => t.key === activeTab)?.label }}</h3>
+
+            <!-- 题库表单（独立弹窗：新建题库） -->
+            <form v-if="isBankModal" class="modal__form" @submit.prevent="submitCreate">
+              <label class="modal__field">
+                <span class="modal__label">题库名称</span>
+                <input v-model="bankForm.name" class="modal__input" type="text" placeholder="如：单元一 词义辨析" maxlength="30" />
+              </label>
+              <div class="modal__row">
+                <label class="modal__field">
+                  <span class="modal__label">题库类型</span>
+                  <select v-model="bankForm.bank_type" class="modal__input">
+                    <option :value="1">单元闯关</option>
+                    <option :value="2">独立刷题</option>
+                    <option :value="3">专项练习</option>
+                    <option :value="4">错题重练</option>
+                  </select>
+                </label>
+                <label class="modal__field">
+                  <span class="modal__label">发布状态</span>
+                  <select v-model="bankForm.publish" class="modal__input">
+                    <option :value="true">立即发布</option>
+                    <option :value="false">存为草稿</option>
+                  </select>
+                </label>
+              </div>
+              <div class="modal__actions">
+                <button type="button" class="modal__btn" @click="closeModal">取消</button>
+                <button type="submit" class="modal__btn modal__btn--primary">创建</button>
+              </div>
+            </form>
 
             <!-- 篇目表单（真实接口） -->
             <form v-if="activeTab === 'article'" class="modal__form" @submit.prevent="submitCreate">
@@ -602,8 +991,8 @@ function statusLabel(s: number): string {
               </div>
             </form>
 
-            <!-- 题库表单 -->
-            <form v-else class="modal__form" @submit.prevent="submitCreate">
+            <!-- 题目表单（真实接口，含选项） -->
+            <form v-else-if="activeTab === 'quiz'" class="modal__form" @submit.prevent="submitCreate">
               <label class="modal__field">
                 <span class="modal__label">题干</span>
                 <textarea v-model="quizForm.stem" class="modal__textarea" rows="2" placeholder='如："走"在"夸父与日逐走"中的含义是？'></textarea>
@@ -616,12 +1005,23 @@ function statusLabel(s: number): string {
                   </select>
                 </label>
                 <label class="modal__field">
-                  <span class="modal__label">所属单元</span>
-                  <select v-model="quizForm.unit_id" class="modal__input">
-                    <option v-for="u in units" :key="u.id" :value="u.id">{{ u.name }}</option>
+                  <span class="modal__label">所属题库</span>
+                  <select v-model="quizForm.bank_id" class="modal__input">
+                    <option :value="undefined">未分题库</option>
+                    <option v-for="b in quizBanks" :key="b.id" :value="b.id">{{ b.name }}</option>
                   </select>
                 </label>
               </div>
+              <label class="modal__field">
+                <span class="modal__label">难度</span>
+                <select v-model="quizForm.difficulty" class="modal__input">
+                  <option :value="1">★ 简单</option>
+                  <option :value="2">★★ 中等</option>
+                  <option :value="3">★★★ 较难</option>
+                  <option :value="4">★★★★ 困难</option>
+                  <option :value="5">★★★★★ 极难</option>
+                </select>
+              </label>
               <div class="modal__options">
                 <label class="modal__opt">
                   <span class="modal__opt-key">A</span>
@@ -656,6 +1056,52 @@ function statusLabel(s: number): string {
               <div class="modal__actions">
                 <button type="button" class="modal__btn" @click="closeModal">取消</button>
                 <button type="submit" class="modal__btn modal__btn--primary">发布</button>
+              </div>
+            </form>
+
+            <!-- 挖空规则表单 -->
+            <form v-else class="modal__form" @submit.prevent="submitCreate">
+              <label class="modal__field">
+                <span class="modal__label">篇目</span>
+                <select
+                  v-model="clozeArticleId"
+                  class="modal__input"
+                  @change="loadSentences(clozeArticleId)"
+                >
+                  <option :value="undefined">请选择篇目</option>
+                  <option v-for="a in articles" :key="a.id" :value="a.id">{{ a.title }}</option>
+                </select>
+              </label>
+              <label class="modal__field">
+                <span class="modal__label">句子</span>
+                <select v-model="clozeForm.sentence_id" class="modal__input">
+                  <option :value="undefined">请选择句子</option>
+                  <option v-for="s in sentences" :key="s.id" :value="s.id">{{ sentenceText(s.id) }}</option>
+                </select>
+              </label>
+              <div class="modal__row">
+                <label class="modal__field">
+                  <span class="modal__label">挖空类型</span>
+                  <select v-model="clozeForm.cloze_type" class="modal__input">
+                    <option v-for="t in clozeTypeOptions" :key="t.value" :value="t.value">{{ t.label }}</option>
+                  </select>
+                </label>
+                <label class="modal__field">
+                  <span class="modal__label">位置</span>
+                  <input v-model="clozeForm.position" class="modal__input" type="text" placeholder="如 3,7,12（可选）" />
+                </label>
+              </div>
+              <label class="modal__field">
+                <span class="modal__label">挖空答案</span>
+                <input v-model="clozeForm.answer" class="modal__input" type="text" placeholder="挖空处答案" />
+              </label>
+              <label class="modal__field">
+                <span class="modal__label">提示（可选）</span>
+                <input v-model="clozeForm.hint" class="modal__input" type="text" placeholder="提示文案" />
+              </label>
+              <div class="modal__actions">
+                <button type="button" class="modal__btn" @click="closeModal">取消</button>
+                <button type="submit" class="modal__btn modal__btn--primary">保存</button>
               </div>
             </form>
           </div>
@@ -774,6 +1220,24 @@ function statusLabel(s: number): string {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
+}
+
+.pub__bankbar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-xs);
+}
+
+.pub__bank-select {
+  height: 36px;
+  min-width: 180px;
+  padding: 0 var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--color-text);
+  background: var(--color-bg);
 }
 
 .pub__item {

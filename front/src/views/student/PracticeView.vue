@@ -151,16 +151,6 @@ function showToast(type: typeof toastType.value, message: string): void {
   toastVisible.value = true
 }
 
-// ========== Fisher-Yates shuffle（仅在前端本地"随机"模式使用） ==========
-function shuffle<T>(arr: T[]): T[] {
-  const a = arr.slice()
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
 // ========== 创建会话（按模式映射后端 mode 参数） ==========
 const MODE_MAP: Record<PracticeMode, number> = {
   顺序: 1,

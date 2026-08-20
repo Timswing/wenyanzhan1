@@ -1,9 +1,9 @@
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/wenyanzhan?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/wenyanzhan?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
     username: root
-    password: 1234
+    password: 123456
   jackson:
     property-naming-strategy: SNAKE_CASE
     date-format: yyyy-MM-dd'T'HH:mm:ss'Z'
@@ -16,6 +16,7 @@ server:
 
 quiz:
   pass-ratio: 0.8            # 闯关通过阈值（阶段4）
+
 wrong:
   consolidate-threshold: 2   # 错题巩固连对阈值（阶段3/6）
 
@@ -27,3 +28,20 @@ mybatis-plus:
   global-config:
     db-config:
       id-type: auto
+
+# 掌握度算法参数（对应 mastery-algorithm.md 第0节参数速查表，BR-02 间隔可配置）
+mastery:
+  first-mastery: 20            # 首次学习默认掌握度
+  intervals: [1, 2, 4, 7, 15, 30]  # 复习间隔表（天）
+  rollback-steps: 2            # 答错后间隔回退档数
+  base-gain: 8.0               # 答对基础增益
+  wrong-decay: 10.0            # 答错基础降幅（对应算法文档 base_loss）
+  time-decay-per-day: 0.5      # 每天逾期衰减值
+  weak-error-threshold: 3      # 薄弱触发：累计错误阈值
+  weak-mastery-threshold: 30   # 薄弱触发：掌握度阈值
+  weak-release-threshold: 50   # 薄弱解除：掌握度阈值
+  mastered-threshold: 60       # 已掌握阈值
+  daily-task-limit: 50         # 每日任务上限
+  priority-w1: 1.0             # 优先级权重：逾期天数
+  priority-w2: 4.0             # 优先级权重：错误权重
+  priority-w3: 0.3             # 优先级权重：掌握度差距

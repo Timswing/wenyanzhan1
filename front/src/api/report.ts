@@ -1,42 +1,6 @@
 import { request } from './request'
 import type { ApiResponse } from '@/types'
 
-export interface PracticeReport {
-  id: number
-  session_id: number
-  total: number
-  correct: number
-  accuracy: number
-  duration: number
-  mode: string
-  created_at: string
-}
-
-export interface RecitationReport {
-  id: number
-  article_id: number
-  filled_count: number
-  total_blanks: number
-  accuracy: number
-  duration: number
-  created_at: string
-}
-
-export const getPracticeReports = (params?: { page?: number; page_size?: number; mode?: string }) =>
-  request.get('/reports/practice', { params })
-
-export const getPracticeReport = (id: number) =>
-  request.get(`/reports/practice/${id}`)
-
-export const getRecitationReports = (params?: { page?: number; page_size?: number; article_id?: number }) =>
-  request.get('/reports/recitation', { params })
-
-export const getRecitationReport = (id: number) =>
-  request.get(`/reports/recitation/${id}`)
-
-export const getSummaryReport = () =>
-  request.get('/reports/summary')
-
 /* ============================================================
  * 学生统计报表聚合（/report/*，消除 mock）
  * ============================================================ */

@@ -27,7 +27,8 @@ public interface ReviewTasksMapper extends BaseMapper<ReviewTasks> {
         ORDER BY due_at ASC
         </script>
         """)
-    IPage<ReviewTasks> selectPageWithCondition(Page<ReviewTasks> page, @Param("userId") Long userId,
+    IPage<ReviewTasks> selectPageWithCondition(Page<ReviewTasks> page,
+                                                @Param("userId") Long userId,
                                                 @Param("status") Integer status,
                                                 @Param("objectType") String objectType);
 
@@ -44,21 +45,34 @@ public interface ReviewTasksMapper extends BaseMapper<ReviewTasks> {
     @Select("SELECT * FROM review_tasks WHERE user_id = #{userId}")
     List<ReviewTasks> selectByUserId(@Param("userId") Long userId);
 
-    @Select("SELECT * FROM review_tasks WHERE user_id = #{userId} AND status = 0 ORDER BY due_at ASC")
+    @Select("SELECT * FROM review_tasks WHERE user_id = #{userId} AND status = 0 " +
+            "ORDER BY priority DESC, due_at ASC, id ASC")
     List<ReviewTasks> selectPendingByUserIdOrderByDueAt(@Param("userId") Long userId);
 
-    /**
-     * 更新任务状态
-     */
+    @Select("SELECT * FROM review_tasks WHERE id = #{id} AND user_id = #{userId} FOR UPDATE")
+    ReviewTasks selectByIdAndUserIdForUpdate(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Select("SELECT COUNT(*) FROM review_tasks WHERE user_id = #{userId} " +
+            "AND object_type = #{objectType} AND object_id = #{objectId} AND status = 0")
+    int countPendingByObject(@Param("userId") Long userId,
+                             @Param("objectType") String objectType,
+                             @Param("objectId") Long objectId);
+
+    @Update("UPDATE review_tasks SET status = 1, completed_at = #{completedAt}, " +
+            "request_id = #{requestId}, updated_at = #{completedAt} " +
+            "WHERE id = #{id} AND user_id = #{userId} AND status = 0")
+    int completeTask(@Param("id") Long id,
+                     @Param("userId") Long userId,
+                     @Param("completedAt") LocalDateTime completedAt,
+                     @Param("requestId") String requestId);
+
     @Update("UPDATE review_tasks SET status = #{status} WHERE id = #{id}")
     int updateStatusById(@Param("id") Long id, @Param("status") Integer status);
 
-    /**
-     * 批量过期处理：due_at < 指定时间 且 status=0(待办) → status=2(过期)
-     */
     @Update("""
         <script>
-        UPDATE review_tasks SET status = 2 WHERE status = 0 AND due_at &lt; #{beforeTime}
+        UPDATE review_tasks SET status = 2, updated_at = #{beforeTime}
+        WHERE status = 0 AND due_at &lt; #{beforeTime}
         </script>
         """)
     int updateExpiredStatus(@Param("beforeTime") LocalDateTime beforeTime);
@@ -66,9 +80,15 @@ public interface ReviewTasksMapper extends BaseMapper<ReviewTasks> {
     @Select("SELECT COUNT(*) FROM review_tasks WHERE user_id = #{userId} AND status = #{status}")
     int countByUserIdAndStatus(@Param("userId") Long userId, @Param("status") Integer status);
 
-    /**
-     * 根据用户ID删除全部复习任务（用户注销时用）
-     */
+    @Select("""
+        <script>
+        SELECT COUNT(*) FROM review_tasks
+        WHERE user_id = #{userId} AND status = 0 AND due_at &lt;= #{endOfDay}
+        </script>
+        """)
+    int countDueByEndOfDay(@Param("userId") Long userId,
+                           @Param("endOfDay") LocalDateTime endOfDay);
+
     @Delete("DELETE FROM review_tasks WHERE user_id = #{userId}")
     int deleteByUserId(@Param("userId") Long userId);
 
