@@ -1,5 +1,6 @@
 package com.wenyan.wenyanzhan.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenyan.wenyanzhan.common.ApiResultCode;
 import com.wenyan.wenyanzhan.common.BusinessException;
 import com.wenyan.wenyanzhan.common.ResultCode;
@@ -7,8 +8,12 @@ import com.wenyan.wenyanzhan.dto.request.LoginRequest;
 import com.wenyan.wenyanzhan.dto.request.RegisterRequest;
 import com.wenyan.wenyanzhan.dto.response.LoginResponse;
 import com.wenyan.wenyanzhan.entity.AuthSessions;
+import com.wenyan.wenyanzhan.entity.ClassMembers;
+import com.wenyan.wenyanzhan.entity.Classes;
 import com.wenyan.wenyanzhan.entity.Users;
 import com.wenyan.wenyanzhan.mapper.AuthSessionsMapper;
+import com.wenyan.wenyanzhan.mapper.ClassMembersMapper;
+import com.wenyan.wenyanzhan.mapper.ClassesMapper;
 import com.wenyan.wenyanzhan.service.AuthService;
 import com.wenyan.wenyanzhan.service.UsersService;
 import com.wenyan.wenyanzhan.utils.JwtUtils;
@@ -22,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -35,6 +41,8 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordUtils passwordUtils;
     private final JwtUtils jwtUtils;
     private final AuthSessionsMapper authSessionsMapper;
+    private final ClassesMapper classesMapper;
+    private final ClassMembersMapper classMembersMapper;
 
     @Override
     public LoginResponse login(LoginRequest request) {
@@ -51,19 +59,75 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional
     public Long register(RegisterRequest request) {
-        // 校验学号唯一
-        if (usersService.selectByStudentNumber(request.getStudentNumber()) != null) {
+        String classCode = request.getClassCode();
+        String studentNumber = request.getStudentNumber();
+
+        // 1. 校验学号唯一（全局）
+        if (usersService.selectByStudentNumber(studentNumber) != null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该学号已注册");
         }
+
+        // 2. 校验班级码
+        if (classCode == null || classCode.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "班级码不能为空");
+        }
+
+        Classes clazz = classesMapper.selectOne(
+            new LambdaQueryWrapper<Classes>()
+                .eq(Classes::getClassCode, classCode)
+        );
+        if (clazz == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "班级码无效");
+        }
+
+        // 3. 检查班级状态
+        if (clazz.getCodeStatus() == null || clazz.getCodeStatus() != 1) {
+            String msg = clazz.getCodeStatus() == 2 ? "班级码已过期" : "班级码已停用";
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), msg);
+        }
+
+        // 4. 检查班级码过期时间
+        if (clazz.getCodeExpiresAt() != null && clazz.getCodeExpiresAt().isBefore(LocalDateTime.now())) {
+            // 顺手置为过期状态
+            Classes update = new Classes();
+            update.setId(clazz.getId());
+            update.setCodeStatus(2);
+            classesMapper.updateById(update);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "班级码已过期");
+        }
+
+        // 5. 校验班内学号唯一（同班不能有重复学号）
+        List<ClassMembers> existing = classMembersMapper.selectList(
+            new LambdaQueryWrapper<ClassMembers>()
+                .eq(ClassMembers::getClassId, clazz.getId())
+                .eq(ClassMembers::getStudentNumber, studentNumber)
+                .eq(ClassMembers::getActiveFlag, 1)
+        );
+        if (!existing.isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该学号已在班内注册");
+        }
+
+        // 6. 创建用户
         Users user = new Users();
-        user.setStudentNumber(request.getStudentNumber());
+        user.setStudentNumber(studentNumber);
         user.setStudentName(request.getStudentName());
         user.setPasswordHash(passwordUtils.encode(request.getPassword()));
         user.setRole(request.getRole() != null ? request.getRole() : 1);
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
         usersService.save(user);
+
+        // 7. 写入班级成员关系
+        ClassMembers member = new ClassMembers();
+        member.setClassId(clazz.getId());
+        member.setUserId(user.getId());
+        member.setStudentNumber(studentNumber);
+        member.setJoinedAt(LocalDateTime.now());
+        member.setActiveFlag(1);
+        classMembersMapper.insert(member);
+
         return user.getId();
     }
 

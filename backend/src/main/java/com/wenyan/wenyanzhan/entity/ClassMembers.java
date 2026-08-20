@@ -59,6 +59,12 @@ public class ClassMembers implements Serializable {
     private LocalDateTime leftAt;
 
     /**
+     * 在籍标识：1-在籍 0-已退出
+     */
+    @TableField("active_flag")
+    private Integer activeFlag;
+
+    /**
      * 创建时间
      */
     @TableField("created_at")
