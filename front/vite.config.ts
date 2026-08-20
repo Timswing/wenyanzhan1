@@ -11,11 +11,13 @@ export default defineConfig({
     },
   },
   server: {
+    // 开发环境代理：/api 开头的请求转发到后端 8080
+    // 前端 baseURL=/api，经 rewrite 去掉 /api 前缀后转发给后端原始路由
     proxy: {
-      // 前端 baseURL 为 /api，代理到后端 8080（保留 /api 前缀）
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
   },

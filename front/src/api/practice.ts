@@ -1,64 +1,73 @@
-// 独立刷题模块 API（配合 future 后端 PracticeController 联调）
-// 复用 @/api/request 的 axios 实例（响应拦截器已剥离为 response.data）
-
-import { request } from '@/api/request'
+import { request } from './request'
 import type { ApiResponse } from '@/types'
-import type {
-  CreatePracticeSessionRequest,
-  PracticeAnswerRequest,
-  PracticeAttemptResult,
-  PracticeQuestion,
-  PracticeSession,
-  PracticeSubmitRequest,
-} from '@/types/practice'
+
+export interface PracticeSession {
+  id: number
+  mode: 'sequential' | 'random' | 'special' | 'wrong'
+  total_questions: number
+  correct_count: number
+  duration: number
+  created_at: string
+}
+
+export interface PracticeSubmitResult {
+  is_correct: boolean
+  correct_answer: string
+  explanation: string
+}
+
+/** 练习题面（后端返回，不含正确答案；提交后由 submitPracticeAnswer 返回判分） */
+export interface PracticeQuestion {
+  question_id: number
+  stem: string
+  options: { key: string; text: string }[]
+  unit_name?: string
+  topic?: string
+  is_wrong?: boolean
+}
+
+/** 会话详情（含题面快照，用于断点续答恢复） */
+export interface PracticeSessionDetail {
+  id: number
+  mode: 'sequential' | 'random' | 'special' | 'wrong'
+  total_questions: number
+  correct_count: number
+  duration: number
+  created_at: string
+  questions: PracticeQuestion[]
+  answered?: number
+}
+
+export const getPracticeHistory = (params?: { page?: number; page_size?: number }) =>
+  request.get('/practice/history', { params })
+
+export const getPracticeSession = (id: number): Promise<ApiResponse<PracticeSessionDetail>> =>
+  request.get(`/practice/sessions/${id}`) as unknown as Promise<ApiResponse<PracticeSessionDetail>>
+
+export const startPractice = (data: { mode: string; topic?: string }) =>
+  request.post('/practice/start', data)
 
 /**
- * 创建练习会话
+ * 创建练习会话（四模式由后端 mode 分流，返回题面快照）
  * POST /practice/sessions
+ * @param data bank_id + question_count + mode + unit_id?(专项模式)
  */
-export function createPracticeSession(
-  data?: CreatePracticeSessionRequest,
-): Promise<ApiResponse<PracticeSession>> {
-  return request.post('/practice/sessions', data ?? {}) as unknown as Promise<
-    ApiResponse<PracticeSession>
+export function createPracticeSession(data: {
+  bank_id: number
+  question_count: number
+  mode: 'sequential' | 'random' | 'special' | 'wrong'
+  unit_id?: number
+}): Promise<ApiResponse<PracticeSessionDetail>> {
+  return request.post('/practice/sessions', data) as unknown as Promise<
+    ApiResponse<PracticeSessionDetail>
   >
 }
 
-/**
- * 拉取会话题目
- * GET /practice/sessions/{id}/questions
- */
-export function getPracticeQuestions(
-  sessionId: number,
-): Promise<ApiResponse<PracticeQuestion[]>> {
-  return request.get(`/practice/sessions/${sessionId}/questions`) as unknown as Promise<
-    ApiResponse<PracticeQuestion[]>
-  >
-}
+export const submitPracticeAnswer = (sessionId: number, questionId: number, answer: string) =>
+  request.post(`/practice/sessions/${sessionId}/answers`, { question_id: questionId, answer })
 
-/**
- * 提交单题作答，返回判定结果
- * POST /practice/sessions/{id}/answers
- */
-export function submitPracticeAnswer(
-  sessionId: number,
-  data: PracticeAnswerRequest,
-): Promise<ApiResponse<PracticeAttemptResult>> {
-  return request.post(`/practice/sessions/${sessionId}/answers`, data) as unknown as Promise<
-    ApiResponse<PracticeAttemptResult>
-  >
-}
+export const finishPractice = (sessionId: number) =>
+  request.post(`/practice/sessions/${sessionId}/finish`)
 
-/**
- * 交卷
- * POST /practice/sessions/{id}/submit
- */
-export function submitPracticeSession(
-  sessionId: number,
-  data?: PracticeSubmitRequest,
-): Promise<ApiResponse> {
-  return request.post(
-    `/practice/sessions/${sessionId}/submit`,
-    data ?? {},
-  ) as unknown as Promise<ApiResponse>
-}
+export const deletePracticeSession = (id: number) =>
+  request.delete(`/practice/sessions/${id}`)
