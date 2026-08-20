@@ -256,6 +256,7 @@ function switchMode(next: Mode): void {
 </template>
 
 <style scoped>
+/* ========== 国风登录页：浅青主色 + 米白背景 + 楷体（本地色值，不影响其他页面） ========== */
 .login-page {
   min-height: 100vh;
   display: flex;
@@ -265,9 +266,10 @@ function switchMode(next: Mode): void {
   padding: clamp(var(--spacing-lg), 8vw, var(--spacing-2xl)) var(--spacing-md);
   position: relative;
   overflow: hidden;
+  background: #f5efe2; /* 米白背景 */
 }
 
-/* 顶部祥云装饰条 */
+/* 顶部祥云装饰条：浅青 */
 .login-page::before {
   content: '';
   position: absolute;
@@ -277,8 +279,8 @@ function switchMode(next: Mode): void {
   height: 6px;
   background: repeating-linear-gradient(
     90deg,
-    var(--color-primary) 0,
-    var(--color-primary) 16px,
+    #6ba89a 0,
+    #6ba89a 16px,
     transparent 16px,
     transparent 32px
   );
@@ -293,37 +295,33 @@ function switchMode(next: Mode): void {
 }
 
 .login-page__logo {
-  font-family: var(--font-family-display);
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   font-size: clamp(36px, 11vw, 52px);
   font-weight: 700;
-  color: var(--color-primary);
+  color: #3a3631; /* 墨色标题（对齐截图） */
   letter-spacing: 12px;
   text-indent: 12px;
-  /* 印章阴影感 */
-  text-shadow:
-    0 1px 0 rgba(179, 58, 58, 0.15),
-    1px 1px 0 rgba(179, 58, 58, 0.08);
 }
 
 .login-page__slogan {
   margin-top: var(--spacing-md);
-  font-family: var(--font-family-display);
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   font-size: clamp(13px, 3.5vw, 16px);
-  color: var(--color-ink-soft);
+  color: #6b645a;
   letter-spacing: 8px;
   text-indent: 8px;
 }
 
 .login-page__card {
   width: clamp(280px, 92vw, 440px);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  background: #faf6ee; /* 米白卡片底色 */
+  border: 1px solid #d9cfbf;
   border-radius: var(--radius-lg);
   padding: clamp(var(--spacing-lg), 5vw, var(--spacing-xl));
   box-shadow: var(--shadow-md);
   position: relative;
   z-index: 1;
-  /* 卷轴式装饰：上下朱砂线 */
+  /* 卷轴式装饰：上下浅青线 */
 }
 
 .login-page__card::before,
@@ -335,8 +333,8 @@ function switchMode(next: Mode): void {
   height: 3px;
   background: linear-gradient(90deg,
     transparent 0%,
-    var(--color-primary) 30%,
-    var(--color-primary) 70%,
+    #6ba89a 30%,
+    #6ba89a 70%,
     transparent 100%);
   border-radius: 2px;
 }
@@ -348,23 +346,23 @@ function switchMode(next: Mode): void {
   display: flex;
   gap: var(--spacing-md);
   margin-bottom: var(--spacing-lg);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid #d9cfbf;
 }
 
 .login-page__tab {
   flex: 1;
   padding: var(--spacing-sm) 0;
-  font-family: var(--font-family-display);
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   font-size: 15px;
-  color: var(--color-ink-muted);
+  color: #8a8078;
   border-bottom: 2px solid transparent;
   transition: color 0.2s, border-color 0.2s;
   letter-spacing: 4px;
 }
 
 .login-page__tab--active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
+  color: #6ba89a; /* 浅青激活色 */
+  border-bottom-color: #6ba89a;
   font-weight: 600;
 }
 
@@ -381,55 +379,57 @@ function switchMode(next: Mode): void {
 }
 
 .login-page__label {
-  font-family: var(--font-family-display);
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   font-size: 13px;
-  color: var(--color-ink-soft);
+  color: #6b645a;
   letter-spacing: 3px;
 }
 
 .login-page__input {
   height: 44px;
   padding: 0 var(--spacing-md);
-  border: 1px solid var(--color-border);
+  border: 1px solid #d9cfbf;
   border-radius: var(--radius-md);
   font-size: 15px;
-  font-family: var(--font-family);
-  color: var(--color-ink);
-  background: var(--color-bg);
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
+  color: #3a3631;
+  background: #ffffff; /* 输入框内白底 */
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .login-page__input::placeholder {
-  color: var(--color-ink-faint);
+  color: #b0a89e;
 }
 
 .login-page__input:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light);
+  border-color: #6ba89a;
+  box-shadow: 0 0 0 3px #e8f2ef;
 }
 
 .login-page__submit {
   margin-top: var(--spacing-sm);
   height: 46px;
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-primary-hover) 100%);
-  color: var(--color-text-inverse);
-  font-family: var(--font-family-display);
+  background: #6ba89a; /* 浅青按钮 */
+  color: #ffffff;
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   font-size: 17px;
   font-weight: 600;
   letter-spacing: 8px;
   text-indent: 8px;
-  box-shadow: 0 4px 10px rgba(179, 58, 58, 0.3);
-  transition: transform 0.15s, box-shadow 0.2s;
+  box-shadow: 0 4px 10px rgba(107, 168, 154, 0.3);
+  transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
 }
 
 .login-page__submit:hover:not(:disabled) {
+  background: #5b9488;
   transform: translateY(-1px);
-  box-shadow: 0 6px 14px rgba(179, 58, 58, 0.4);
+  box-shadow: 0 6px 14px rgba(107, 168, 154, 0.4);
 }
 
 .login-page__submit:active:not(:disabled) {
+  background: #4f8f80;
   transform: translateY(0);
 }
 
@@ -441,13 +441,13 @@ function switchMode(next: Mode): void {
 .login-page__demo {
   margin-top: var(--spacing-lg);
   padding-top: var(--spacing-md);
-  border-top: 1px dashed var(--color-border-secondary);
+  border-top: 1px dashed #c4b8a4;
 }
 
 .login-page__demo-title {
-  font-family: var(--font-family-display);
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   font-size: 12px;
-  color: var(--color-ink-muted);
+  color: #8a8078;
   margin-bottom: var(--spacing-sm);
   letter-spacing: 2px;
 }
@@ -460,30 +460,30 @@ function switchMode(next: Mode): void {
 
 .login-page__demo-item {
   padding: var(--spacing-xs) var(--spacing-md);
-  font-family: var(--font-family-display);
+  font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   font-size: 13px;
-  color: var(--color-primary);
-  background: var(--color-primary-lighter);
-  border: 1px solid var(--color-primary-light);
+  color: #6ba89a;
+  background: #e8f2ef;
+  border: 1px solid #c5ddd5;
   border-radius: var(--radius-sm);
   transition: background 0.2s, color 0.2s;
 }
 
 .login-page__demo-item:hover {
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
+  background: #6ba89a;
+  color: #ffffff;
 }
 
 .login-page__demo-item--teacher {
   margin-top: var(--spacing-sm);
-  color: var(--color-ochre);
-  background: var(--color-ochre-soft);
-  border: 1px solid var(--color-gold-soft);
+  color: #c4a35a;
+  background: #f0e4c8;
+  border: 1px solid #e6d4a1;
 }
 
 .login-page__demo-item--teacher:hover:not(:disabled) {
-  background: var(--color-ochre);
-  color: var(--color-text-inverse);
+  background: #c4a35a;
+  color: #ffffff;
 }
 
 .login-page__demo-item--teacher:disabled {

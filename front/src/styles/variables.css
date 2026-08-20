@@ -1,33 +1,45 @@
 :root {
-  /* 主色 */
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-primary-active: #1e40af;
-  --color-primary-light: #dbeafe;
-  --color-primary-lighter: #eff6ff;
+  /* 主色：朱砂红（国风印章/按钮） */
+  --color-primary: #b8442d;
+  --color-primary-hover: #a03a26;
+  --color-primary-active: #8a3020;
+  --color-primary-light: #e8c5bc;
+  --color-primary-lighter: #f5ebe7;
 
-  /* 文字色 */
-  --color-text: #1f2937;
-  --color-text-secondary: #6b7280;
-  --color-text-placeholder: #9ca3af;
+  /* 文字色：墨色 */
+  --color-text: #3a3631;
+  --color-text-secondary: #6b645a;
+  --color-text-placeholder: #9a9088;
   --color-text-inverse: #ffffff;
+  --color-ink: #3a3631;
+  --color-ink-soft: #6b645a;
+  --color-ink-muted: #8a8078;
+  --color-ink-faint: #b0a89e;
 
-  /* 背景色 */
-  --color-bg: #ffffff;
-  --color-bg-secondary: #f9fafb;
-  --color-bg-tertiary: #f3f4f6;
-  --color-bg-inverse: #111827;
+  /* 背景色：米白（国风纸感） */
+  --color-bg: #faf6ee;
+  --color-bg-secondary: #f5efe2;
+  --color-bg-tertiary: #ede4d3;
+  --color-bg-inverse: #3a3631;
 
   /* 边框色 */
-  --color-border: #e5e7eb;
-  --color-border-secondary: #d1d5db;
-  --color-divider: #e5e7eb;
+  --color-border: #d9cfbf;
+  --color-border-secondary: #c4b8a4;
+  --color-divider: #d9cfbf;
+
+  /* 国风点缀色：浅青 / 赭石 / 金 */
+  --color-cyan: #6ba89a;
+  --color-cyan-soft: #e8f2ef;
+  --color-ochre: #c4a35a;
+  --color-ochre-soft: #f0e4c8;
+  --color-gold: #c4a35a;
+  --color-gold-soft: #f0e4c8;
 
   /* 状态色 */
-  --color-success: #16a34a;
+  --color-success: #3d8b54;
   --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --color-info: #0ea5e9;
+  --color-danger: #b8442d;
+  --color-info: #6ba89a;
 
   /* 间距 */
   --spacing-xs: 4px;
@@ -44,15 +56,16 @@
   --radius-xl: 12px;
   --radius-full: 9999px;
 
-  /* 字体 */
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
-    Arial, sans-serif;
+  /* 字体：楷体（国风衬线） */
+  --font-family: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
+  --font-family-display: 'STKaiti', 'KaiTi', '楷体', 'STSong', 'SimSun', serif;
   --font-family-mono: ui-monospace, SFMono-Regular, 'SF Mono', Consolas,
     'Liberation Mono', monospace;
 
   /* 阴影 */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
-    0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --shadow-sm: 0 1px 2px 0 rgba(58, 54, 49, 0.08);
+  --shadow-md: 0 4px 6px -1px rgba(58, 54, 49, 0.1),
+    0 2px 4px -2px rgba(58, 54, 49, 0.08);
+  --shadow-lg: 0 10px 15px -3px rgba(58, 54, 49, 0.12),
+    0 4px 6px -4px rgba(58, 54, 49, 0.08);
 }
