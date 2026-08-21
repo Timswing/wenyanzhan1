@@ -45,3 +45,9 @@ mastery:
   priority-w1: 1.0             # 优先级权重：逾期天数
   priority-w2: 4.0             # 优先级权重：错误权重
   priority-w3: 0.3             # 优先级权重：掌握度差距
+
+# ==================== JWT 配置 ====================
+jwt:
+  secret: wenyanzhan-2026-secure-jwt-secret-key-64-chars-please-replace-with-openssl-rand
+  access-expiration: 1800
+  refresh-expiration: 604800

@@ -5,7 +5,7 @@ import com.wenyan.wenyanzhan.dto.request.RegisterRequest;
 import com.wenyan.wenyanzhan.dto.response.LoginResponse;
 
 /**
- * 认证服务：登录、注册
+ * 认证服务：登录、注册、刷新令牌、注销、修改密码
  */
 public interface AuthService {
 
@@ -33,4 +33,20 @@ public interface AuthService {
      * @param newPassword 新密码（>=6位）
      */
     void changePassword(Long userId, String oldPassword, String newPassword);
+
+    /**
+     * 刷新令牌（轮换机制：吊销旧会话，签发新双令牌）
+     *
+     * @param refreshToken 刷新令牌
+     * @return 新的登录响应（含新的 access_token 和 refresh_token）
+     */
+    LoginResponse refreshToken(String refreshToken);
+
+    /**
+     * 注销（吊销指定会话）
+     *
+     * @param userId 用户ID（用于日志/校验，可为 null）
+     * @param sid    会话ID
+     */
+    void logout(Long userId, Long sid);
 }

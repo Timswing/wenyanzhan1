@@ -11,6 +11,14 @@ public class LoginResponse implements Serializable {
 
     private String token;
 
+    private String accessToken;
+
+    private String refreshToken;
+
+    private Long expiresIn;
+
+    private String tokenType;
+
     private Long userId;
 
     private Integer role;

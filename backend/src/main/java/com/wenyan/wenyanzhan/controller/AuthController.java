@@ -6,9 +6,13 @@ import com.wenyan.wenyanzhan.common.BusinessException;
 import com.wenyan.wenyanzhan.dto.request.LoginRequest;
 import com.wenyan.wenyanzhan.dto.request.RegisterRequest;
 import com.wenyan.wenyanzhan.dto.response.LoginResponse;
+import com.wenyan.wenyanzhan.mapper.AuthSessionsMapper;
 import com.wenyan.wenyanzhan.service.AuthService;
+import com.wenyan.wenyanzhan.utils.JwtUtils;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -21,9 +25,12 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
+@Slf4j
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthSessionsMapper authSessionsMapper;
+    private final JwtUtils jwtUtils;
 
     /**
      * 统一登录（学生 / 教师）
@@ -45,27 +52,44 @@ public class AuthController {
     }
 
     /**
-     * 刷新令牌（占位骨架 · 双 Token 后续实现）
+     * 刷新令牌（轮换机制：吊销旧会话，签发新双令牌）
      * 前端：POST /auth/refresh
      */
     @PostMapping("/refresh")
-    public ApiResponse<LoginResponse> refreshToken(@RequestBody(required = false) Map<String, Object> body) {
-        // TODO: 双 Token 机制 + refresh_token 校验
-        return ApiResponse.success(null, "refresh 接口占位，双 Token 后续实现");
+    public ApiResponse<LoginResponse> refreshToken(@RequestBody Map<String, String> body,
+                                                    HttpServletRequest request) {
+        String refreshToken = body.get("refresh_token");
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new BusinessException(ApiResultCode.UNAUTHORIZED.getCode(), "refresh_token 不能为空");
+        }
+        return ApiResponse.success(authService.refreshToken(refreshToken));
     }
 
     /**
-     * 注销（占位骨架 · 会话失效后续实现）
+     * 注销（吊销当前会话）
      * 前端：POST /auth/logout
      */
     @PostMapping("/logout")
-    public ApiResponse<Void> logout() {
-        // TODO: auth_sessions 失效 / Redis 清理
-        return ApiResponse.success(null, "logout 成功");
+    public ApiResponse<Void> logout(HttpServletRequest request) {
+        String token = extractToken(request);
+        if (token != null) {
+            try {
+                Claims claims = jwtUtils.parseToken(token);
+                Long sid = jwtUtils.getSid(claims);
+                Long userId = jwtUtils.getUserId(claims);
+                if (sid != null) {
+                    authService.logout(userId, sid);
+                }
+            } catch (Exception e) {
+                // 解析失败也返回成功（前端不关心，只做本地清理）
+                log.warn("logout 解析 token 失败: {}", e.getMessage());
+            }
+        }
+        return ApiResponse.success(null, "注销成功");
     }
 
     /**
-     * 修改密码（校验旧密码后更新哈希）
+     * 修改密码（校验旧密码后更新哈希，并吊销全部会话）
      * 前端：PUT /auth/password，body: { old_password, new_password }
      */
     @PutMapping("/password")
@@ -76,7 +100,11 @@ public class AuthController {
             throw new BusinessException(ApiResultCode.UNAUTHORIZED);
         }
         authService.changePassword(userId, body.get("old_password"), body.get("new_password"));
-        return ApiResponse.success(null, "修改密码成功");
+
+        // 改密成功后吊销该用户全部会话
+        authSessionsMapper.revokeAllByUserId(userId);
+
+        return ApiResponse.success(null, "修改密码成功，请重新登录");
     }
 
     /** 从 JWT 过滤器写入的 request attribute 取当前用户ID */
@@ -85,6 +113,15 @@ public class AuthController {
         if (v instanceof Long l) return l;
         if (v instanceof Integer i) return i.longValue();
         if (v instanceof Number n) return n.longValue();
+        return null;
+    }
+
+    /** 从 Authorization 请求头提取 Bearer Token */
+    private String extractToken(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7);
+        }
         return null;
     }
 }
